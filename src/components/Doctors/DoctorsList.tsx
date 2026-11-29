@@ -10,7 +10,6 @@ import { doctorPath } from '@/utils/doctorPath';
 
 const DoctorsList = ({
   doctorListDetails,
-  url,
 }: {
   doctorListDetails: {
     isLoading: boolean;
@@ -18,16 +17,11 @@ const DoctorsList = ({
     data: { data: doctorsInterface[] | undefined } | undefined;
     error: AxiosError;
   };
-  url: string;
 }) => {
   const pathname = usePathname();
   const pn = pathname === '/doctors';
 
   const { isLoading, isError, data, error } = doctorListDetails;
-
-  const handleUrlPath = (doctor: doctorsInterface) => {
-    return pn ? doctorPath(doctor) : url;
-  };
 
   return (
     <div
@@ -58,7 +52,8 @@ const DoctorsList = ({
             <div key={doctor._id} data-aos='fade-up' data-aos-delay='200'>
               <DoctorCard
                 doctor={doctor}
-                url={handleUrlPath(doctor)}
+                url={doctorPath(doctor)}
+                compact={pn}
               />
             </div>
           );
