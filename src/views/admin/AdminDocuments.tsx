@@ -12,7 +12,11 @@ import PdfIframeViewer from '@/components/PdfViewer/PdfIframeViewer';
 const ReactPdfViewer = dynamic(() => import('@/components/PdfViewer/ReactPdfViewer'), {
   ssr: false,
   loading: () => (
-    <div role='status' aria-live='polite' className='flex h-[60vh] flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50'>
+    <div
+      role='status'
+      aria-live='polite'
+      className='flex h-[60vh] flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50'
+    >
       <Loading />
       <span className='text-sm text-slate-500'>Loading viewer…</span>
     </div>
@@ -25,7 +29,8 @@ const MODES: { key: Mode; label: string }[] = [
   { key: 'react-pdf', label: 'react-pdf' },
 ];
 
-const formatSize = (b: number) => (b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+const formatSize = (b: number) =>
+  b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`;
 
 const AdminDocuments = () => {
   const { data, isLoading, error } = useAdminDocuments();
@@ -37,7 +42,10 @@ const AdminDocuments = () => {
     <div className='mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:py-8'>
       <header className='mb-6'>
         <h1 className='text-[28px] font-semibold tracking-tight text-headingColor'>Documents</h1>
-        <p className='mt-1 text-sm text-slate-500'>PDFs for admins. Each has a permanent link that opens without logging in, so share it only with people who should see it.</p>
+        <p className='mt-1 text-sm text-slate-500'>
+          PDFs for admins. Each has a permanent link that opens without logging in, so share it only
+          with people who should see it.
+        </p>
       </header>
 
       {isLoading ? (
@@ -45,7 +53,11 @@ const AdminDocuments = () => {
       ) : error ? (
         <p className='text-sm text-red-600'>{handleAxiosError(error)}</p>
       ) : !selected ? (
-        <EmptyState icon={<FileText size={22} />} title='No documents yet' description='Add one with npm run add-admin-pdf in the backend.' />
+        <EmptyState
+          icon={<FileText size={22} />}
+          title='No documents yet'
+          description='Add one with npm run add-admin-pdf in the backend.'
+        />
       ) : (
         <div className='grid grid-cols-1 gap-6 xl:grid-cols-[300px_minmax(0,1fr)]'>
           <ul className='space-y-2'>
@@ -56,12 +68,16 @@ const AdminDocuments = () => {
                   onClick={() => setSelectedId(d.id)}
                   aria-current={d.id === selected.id}
                   className={`flex w-full cursor-pointer items-start gap-3 rounded-2xl border p-3 text-left transition ${
-                    d.id === selected.id ? 'border-primaryColor bg-primaryColor/5' : 'border-slate-200 bg-white hover:border-slate-300'
+                    d.id === selected.id
+                      ? 'border-primaryColor bg-primaryColor/5'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
                   }`}
                 >
                   <FileText size={18} className='mt-0.5 shrink-0 text-primaryColor' />
                   <span className='min-w-0'>
-                    <span className='block truncate text-sm font-medium text-headingColor'>{d.title}</span>
+                    <span className='block truncate text-sm font-medium text-headingColor'>
+                      {d.title}
+                    </span>
                     <span className='block truncate text-xs text-slate-500'>
                       {d.fileName} · {formatSize(d.bytes)}
                     </span>
@@ -72,7 +88,11 @@ const AdminDocuments = () => {
           </ul>
 
           <section className='min-w-0 rounded-[28px] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03),0_8px_24px_rgba(16,24,40,0.04)] sm:p-5'>
-            <div role='radiogroup' aria-label='Viewer' className='mb-4 inline-flex rounded-xl bg-slate-100 p-1'>
+            <div
+              role='radiogroup'
+              aria-label='Viewer'
+              className='mb-4 inline-flex rounded-xl bg-slate-100 p-1'
+            >
               {MODES.map(({ key, label }) => (
                 <button
                   key={key}
@@ -87,7 +107,9 @@ const AdminDocuments = () => {
               ))}
             </div>
             {mode === 'iframe' ? (
-              <PdfIframeViewer key={selected.id} url={selected.url} title={selected.title} />
+              <>
+                <PdfIframeViewer key={selected.id} url={selected.url} title={selected.title} />
+              </>
             ) : (
               <ReactPdfViewer key={selected.id} url={selected.url} />
             )}
