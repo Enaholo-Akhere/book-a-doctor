@@ -10,9 +10,12 @@ const starIcon: string = starIconAsset.src;
 const DoctorCard = ({
   doctor,
   url,
+  compact = false,
 }: {
   doctor: doctorsInterface;
   url: string;
+  /** Narrower hospital line for the 4-column grid on /doctors. */
+  compact?: boolean;
 }) => {
   const {
     name,
@@ -26,7 +29,7 @@ const DoctorCard = ({
 
   return (
     <CardMotion styling=''>
-      <div className='p-3 lg:p-5 w-full'>
+      <Link href={url} className='group block p-3 lg:p-5 w-full'>
         <div>
           <Image
             src={photo.imageUrl}
@@ -59,19 +62,19 @@ const DoctorCard = ({
               +{totalPatients} patients
             </h3>
             <p
-              className={`truncate ${url.startsWith('/doctors/') ? 'md:w-[100px] lg:w-[100px] xl:w-[100px]' : 'md:w-[100px] lg:w-[150px] xl:w-full'} w-full  text-[13px] lg:text-[15] leading-6 font-[400] text-textColor flex-wrap`}
+              className={`truncate ${compact ? 'md:w-[100px] lg:w-[100px] xl:w-[100px]' : 'md:w-[100px] lg:w-[150px] xl:w-full'} w-full  text-[13px] lg:text-[15] leading-6 font-[400] text-textColor flex-wrap`}
             >
               At {experiences[experiences.length - 1].hospital}
             </p>
           </div>
-          <Link
-            href={url}
-            className='flex-nowrap w-[44px] h-[44px] md:w-[30px] md:h-[30px] xl:w-[44px] xl:h-[44px] rounded-full border border-solid border-[#181A1E] flex items-center justify-center group hover:bg-primaryColor hover:border-none'
+          <span
+            aria-hidden='true'
+            className='shrink-0 flex-nowrap w-[44px] h-[44px] md:w-[30px] md:h-[30px] xl:w-[44px] xl:h-[44px] rounded-full border border-solid border-[#181A1E] flex items-center justify-center group-hover:bg-primaryColor group-hover:border-transparent'
           >
             <BsArrowRight className='group-hover:text-white w-6 h-6' />
-          </Link>
+          </span>
         </div>
-      </div>
+      </Link>
     </CardMotion>
   );
 };
