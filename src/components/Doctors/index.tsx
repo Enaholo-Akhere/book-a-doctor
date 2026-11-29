@@ -32,7 +32,6 @@ const DoctorsComp = ({
           </div>
           <DoctorsList
             doctorListDetails={{ isLoading, isError, data, error }}
-            url='/doctors'
           />
         </div>
       </section>
