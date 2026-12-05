@@ -9,23 +9,16 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 ).toString();
 
 /** Renders every page of a PDF with react-pdf. Import with next/dynamic and ssr: false. */
-const ReactPdfViewer = ({
-  url,
-  className = "",
-}: {
-  url: string;
-  className?: string;
-}) => {
+const ReactPdfViewer = ({ url }: { url: string }) => {
   const [pages, setPages] = useState(0);
+
   return (
-    <div
-      className={`h-[80vh] w-full overflow-auto rounded-2xl border border-slate-200 bg-slate-50 p-4 ${className}`}
-    >
+    <div className="h-[80vh] w-full overflow-auto rounded-2xl border border-slate-200 bg-slate-50 p-4">
       <Document file={url} onLoadSuccess={({ numPages }) => setPages(numPages)}>
-        {Array.from({ length: pages }, (_, i) => (
+        {Array.from({ length: pages }, (_, index) => (
           <Page
-            key={i}
-            pageNumber={i + 1}
+            key={index + 1}
+            pageNumber={index + 1}
             renderTextLayer={false}
             renderAnnotationLayer={false}
             className="mx-auto mb-4 max-w-[900px] shadow-md [&_canvas]:!h-auto [&_canvas]:!w-full"
