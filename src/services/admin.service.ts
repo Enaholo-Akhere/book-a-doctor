@@ -20,7 +20,7 @@ export const getSentMessages = async () => (await api.get<Envelope<SentMessage[]
 export const sendMessage = async (body: { audience: Audience; recipients?: { id: string; role: AccountRole }[]; subject: string; html: string }) =>
   (await api.post<Envelope<{ recipientCount: number; sent: number; failed: number }>>('/admin/messages', body)).data.data;
 
-/** The API returns file links relative to /api/v1; make them absolute so <iframe> and react-pdf can use them as is. */
+/** The API returns file links relative to /api/v1; make them absolute so the browser can open them as is. */
 const absoluteFileUrl = (path: string) => new URL(`${api.defaults.baseURL ?? ''}${path}`, window.location.origin).href;
 const withAbsoluteUrl = (d: AdminDocument): AdminDocument => ({ ...d, url: absoluteFileUrl(d.url) });
 
