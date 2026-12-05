@@ -5,6 +5,7 @@ import Loading from "@/components/Loader";
 import { useAdminDocuments } from "@/Hook/useAdmin";
 import { handleAxiosError } from "@/utils/axiosError";
 import { EmptyState } from "@/components/dashboard/shared/ui";
+import ReactPdfViewer from "@/components/PdfViewer/ReactPdfViewer";
 
 const formatSize = (b: number) =>
   b < 1024 * 1024
@@ -15,7 +16,6 @@ const AdminDocuments = () => {
   const { data, isLoading, error } = useAdminDocuments();
   const [selectedId, setSelectedId] = useState<string>();
   const selected = data?.find((d) => d.id === selectedId) ?? data?.[0];
-  const [loaded, setLoaded] = useState(false);
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:py-8">
@@ -101,20 +101,21 @@ Plan:
 
           <section className="min-w-0 rounded-[28px] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03),0_8px_24px_rgba(16,24,40,0.04)] sm:p-5">
             <div className="relative h-[80vh] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 ">
-              {!loaded && (
+              {/* {!loaded && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-50">
                   <Loading />
                   <span className="text-sm text-slate-500">Loading...</span>
                 </div>
-              )}
+              )} */}
 
-              <iframe
+              {/* <iframe
                 key={selected.id}
                 src={selected.url}
                 title={selected.title}
                 onLoad={() => setLoaded(true)}
                 className="w-full h-full"
-              />
+              /> */}
+              <ReactPdfViewer key={selected.id} url={selected.url} />
             </div>
           </section>
         </div>
