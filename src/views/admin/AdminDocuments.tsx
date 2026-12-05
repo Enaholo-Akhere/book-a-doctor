@@ -6,28 +6,12 @@ import Loading from '@/components/Loader';
 import { useAdminDocuments } from '@/Hook/useAdmin';
 import { handleAxiosError } from '@/utils/axiosError';
 import { EmptyState } from '@/components/dashboard/shared/ui';
-import PdfIframeViewer from '@/components/PdfViewer/PdfIframeViewer';
 
-// react-pdf uses browser-only APIs (canvas, web workers).
+// react-pdf uses browser-only APIs (canvas, web workers), so skip server rendering.
 const ReactPdfViewer = dynamic(() => import('@/components/PdfViewer/ReactPdfViewer'), {
   ssr: false,
-  loading: () => (
-    <div
-      role='status'
-      aria-live='polite'
-      className='flex h-[60vh] flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-slate-50'
-    >
-      <Loading />
-      <span className='text-sm text-slate-500'>Loading viewer…</span>
-    </div>
-  ),
+  loading: () => <Loading />,
 });
-
-type Mode = 'iframe' | 'react-pdf';
-const MODES: { key: Mode; label: string }[] = [
-  { key: 'iframe', label: 'Browser viewer (iframe)' },
-  { key: 'react-pdf', label: 'react-pdf' },
-];
 
 const formatSize = (b: number) =>
   b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`;
@@ -35,8 +19,8 @@ const formatSize = (b: number) =>
 const AdminDocuments = () => {
   const { data, isLoading, error } = useAdminDocuments();
   const [selectedId, setSelectedId] = useState<string>();
-  const [mode, setMode] = useState<Mode>('iframe');
   const selected = data?.find((d) => d.id === selectedId) ?? data?.[0];
+  // const [loaded, setLoaded] = useState(false); // used by the iframe viewer below
 
   return (
     <div className='mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:py-8'>
@@ -87,32 +71,51 @@ const AdminDocuments = () => {
             ))}
           </ul>
 
+          {/* 
+          
+Goal: MY TASK PLAN
+
+Main app: 
+Cursor( Grok Build), Chrome, Chrome  DevTools for testing, Safari
+
+Problem: 
+A backend API returns a PDF, as a URL and the frontend has to display it. The common approach is an <iframe> or <embed>, which fails in production. On iOS Safari only the first page shows, as a flat image. On Android Chrome nothing shows, or the file downloads. An iframe can't send auth headers, so private documents need insecure public links. It can be blocked by X-Frame-Options or CSP headers. The native viewer can't be styled or controlled. I'll replace the iframe with a react-pdf viewer that renders every page the same way on desktop and mobile, loads authenticated files securely, and matches the app's design.
+
+My Solution Phases
+1.	Reproduce the failure: build the iframe version and test it on desktop Chrome, iOS Safari Note what breaks on each.
+2.	Fetch the PDF correctly: request it with auth headers and handle the URL response.
+3.	Set up react-pdf: configure the pdf.js worker, the text and annotation layers, and fonts.
+4.	Render all pages responsively: scrolling pages that fit the container width on any screen.
+5.	Verify across platforms: the same 10-page PDF shows all 10 pages, sharp and scrollable, on all three platforms.
+
+Plan:
+1. Cursor (CREATE): Build an initial iframe and embed-based PDF viewer component to reproduce native browser rendering issues.
+2. Chrome (LOOKUP): Test the iframe viewer in desktop Chrome to inspect header restrictions and document display behavior.
+3. Safari (LOOKUP): Open the iframe implementation in Safari to document mobile rendering failures and single-page restrictions.
+4. Cursor (MODIFY): Implement authenticated PDF fetching with proper headers and install and configure the react-pdf worker, text layer, and annotation layers.
+5. Cursor (MODIFY): Develop responsive multi-page rendering logic that fits container widths and enables smooth vertical scrolling.
+6. Chrome (LOOKUP): Verify that all pages render correctly and scroll smoothly with authenticated data in Chrome.
+7. Safari (LOOKUP): Confirm that the complete multi-page document displays sharp, styled, and fully scrollable in Safari.
+          
+          */}
+
           <section className='min-w-0 rounded-[28px] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03),0_8px_24px_rgba(16,24,40,0.04)] sm:p-5'>
-            <div
-              role='radiogroup'
-              aria-label='Viewer'
-              className='mb-4 inline-flex rounded-xl bg-slate-100 p-1'
-            >
-              {MODES.map(({ key, label }) => (
-                <button
-                  key={key}
-                  type='button'
-                  role='radio'
-                  aria-checked={mode === key}
-                  onClick={() => setMode(key)}
-                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-sm font-medium transition ${mode === key ? 'bg-white text-headingColor shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {mode === 'iframe' ? (
-              <>
-                <PdfIframeViewer key={selected.id} url={selected.url} title={selected.title} />
-              </>
-            ) : (
-              <ReactPdfViewer key={selected.id} url={selected.url} />
-            )}
+            {/* <div className="relative h-[80vh] w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 ">
+              {!loaded && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-50">
+                  <Loading />
+                  <span className="text-sm text-slate-500">Loading...</span>
+                </div>
+              )}
+              <iframe
+                src={selected.url}
+                key={selected.id}
+                title={selected.title}
+                onLoad={() => setLoaded(true)}
+                className="w-full h-full"
+              />
+            </div> */}
+            <ReactPdfViewer url={selected.url} key={selected.id} />
           </section>
         </div>
       )}
