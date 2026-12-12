@@ -15,7 +15,7 @@ const registrationSchema = z.object({
 const editRegistrationSchema = z.object({
     name: z.string().trim().max(50, 'Name must be under 50 characters').min(3, 'Name is too short'),
     email: z.email('invalid email address'),
-    phone: z.string().regex(/^\+[1-9][0-9]{7,14}$/, 'Use international format, e.g. +2349012345678'),
+    phone: z.string().regex(/^\+[1-9][0-9]{7,14}$/, 'Use international format, + followed by country code and number'),
     gender: z.enum(['male', 'female', 'other'], { message: 'Select a gender' }),
     photo: z
         .any().optional()
@@ -36,7 +36,7 @@ const feedbackSchema = z.object({
 const editDoctorSchema = z.object({
     name: z.string().trim().max(50, 'Name must be under 50 characters').min(3, 'Name is too short'),
     email: z.string().email('invalid email address'),
-    phone: z.string().regex(/^\+[1-9][0-9]{7,14}$/, 'Use international format, e.g. +2349012345678'),
+    phone: z.string().regex(/^\+[1-9][0-9]{7,14}$/, 'Use international format, + followed by country code and number'),
     gender: z.enum(['male', 'female', 'other'], { message: 'Select a gender' }),
     bio: z.string().trim().min(1, 'Add a short headline').max(50, 'Keep the headline under 50 characters'),
     specialization: z.string().max(50, 'exceeded max character limit').min(3, 'specialization too short'),

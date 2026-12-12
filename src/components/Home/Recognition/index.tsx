@@ -47,13 +47,13 @@ const Recognition = (): React.JSX.Element => {
             className='w-[100%] lg:w-[40%] order-1 lg:order-2'
           >
             <MotionDiv variants={textItemVariant}>
-              <h2 className='heading'>Proud to be one of the nations best</h2>
+              <h2 className='heading'>Trusted care, wherever you are</h2>
             </MotionDiv>
             <MotionDiv variants={textItemVariant}>
               <p className='text__para'>
-                For 30 years in a row, U.S. News & World Report has recognized
-                us as one of the best publics healthcare group in the Nation and
-                #1 in Texas.
+                Patients around the world rely on CareConnect to reach qualified,
+                verified doctors quickly and safely, from home, work or wherever
+                life takes them.
               </p>
             </MotionDiv>
             <MotionDiv variants={textItemVariant}>

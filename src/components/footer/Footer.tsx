@@ -102,7 +102,7 @@ const Footer = () => {
               © {year} CareConnect. Developed by Enaholo Akhere.
             </p>
             <div className='flex items-center gap-1 text-[13px] text-slate-500'>
-              <span>🔒</span> HIPAA compliant
+              <span>🔒</span> Secure &amp; confidential
             </div>
           </div>
         </div>
