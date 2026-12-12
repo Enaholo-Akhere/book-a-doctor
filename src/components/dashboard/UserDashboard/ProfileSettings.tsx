@@ -122,7 +122,7 @@ const ProfileSettings = ({ user }: { user: user }) => {
             <input id='email' type='email' disabled {...register('email')} className={fieldClass} />
           </Field>
           <Field label='Phone number' htmlFor='phone' error={errors.phone?.message}>
-            <input id='phone' type='tel' autoComplete='tel' placeholder='+2349012345678' {...register('phone')} className={fieldClass} />
+            <input id='phone' type='tel' autoComplete='tel' placeholder='+ country code and number' {...register('phone')} className={fieldClass} />
           </Field>
           <Field label='Gender' htmlFor='gender' error={errors.gender?.message}>
             <select id='gender' {...register('gender')} className={fieldClass}>

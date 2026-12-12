@@ -57,7 +57,7 @@ export const services: Service[] = [
     desc: 'Get instant, general answers to health questions any time of day, on symptoms, medicines, nutrition, sleep and mental wellbeing, drawn from trusted medical references. It is an AI, not a doctor, and it will tell you when to see one.',
     includes: [
       'Free: 3 answered questions a day, unlimited with an active booking',
-      'Answers grounded in MedlinePlus (U.S. National Library of Medicine)',
+      'Answers grounded in MedlinePlus, a trusted public medical library',
       'Suggests the right kind of doctor and links you to book',
     ],
     category: 'ai',
