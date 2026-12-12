@@ -40,7 +40,7 @@ const schema = z.object({
     .string()
     .trim()
     .refine((v) => v === '' || /^\+[1-9][0-9]{7,14}$/.test(v.replace(/[\s-]/g, '')), {
-      message: 'Use international format, e.g. +2349012345678',
+      message: 'Use international format, + followed by country code and number',
     }),
 });
 
@@ -288,7 +288,7 @@ const HealthProfile = ({ user }: { user: user }) => {
             <input
               id='ec-phone'
               type='tel'
-              placeholder='+2349012345678'
+              placeholder='+ country code and number'
               {...register('emergencyPhone')}
               className={fieldClass}
             />
@@ -302,7 +302,7 @@ const HealthProfile = ({ user }: { user: user }) => {
             <input
               id='address'
               autoComplete='street-address'
-              placeholder='Street, city, state, country'
+              placeholder='Street, city, region, country'
               {...register('address')}
               className={fieldClass}
             />

@@ -134,7 +134,7 @@ const Services = () => {
               </ul>
               <p className='mt-6 flex gap-2.5 rounded-2xl bg-red-500/15 p-4 text-sm font-semibold leading-6 text-red-200 ring-1 ring-red-400/30'>
                 <Siren size={18} className='mt-0.5 shrink-0 text-red-300' />
-                In an emergency, call your local emergency number now: 112 in Nigeria and Europe, 911 in the US, 999 in the UK.
+                In an emergency, call your local emergency number or go to the nearest emergency department now.
               </p>
             </div>
           </div>

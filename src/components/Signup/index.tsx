@@ -124,7 +124,7 @@ const SignupComp = () => {
               <div className='mb-3'>
                 <input
                   type='tel'
-                  placeholder='Phone number (+2349012345678)'
+                  placeholder='Phone number (+ country code)'
                   {...register('phone')}
                   className={classStylings}
                 />

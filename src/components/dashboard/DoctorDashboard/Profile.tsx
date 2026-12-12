@@ -206,7 +206,7 @@ const Profile = ({ data: doctor }: { data: doctorsInterface }) => {
                 id='phone'
                 type='tel'
                 autoComplete='tel'
-                placeholder='+2349012345678'
+                placeholder='+ country code and number'
                 {...register('phone')}
                 className={fieldClass}
               />
@@ -417,7 +417,7 @@ const Profile = ({ data: doctor }: { data: doctorsInterface }) => {
                 >
                   <input
                     id={`uni-${i}`}
-                    placeholder='e.g. University of Lagos'
+                    placeholder='e.g. University School of Medicine'
                     {...register(`qualifications.${i}.university`)}
                     className={fieldClass}
                   />
@@ -508,7 +508,7 @@ const Profile = ({ data: doctor }: { data: doctorsInterface }) => {
                 >
                   <input
                     id={`hos-${i}`}
-                    placeholder='e.g. Lagos University Teaching Hospital'
+                    placeholder='e.g. City General Hospital'
                     {...register(`experiences.${i}.hospital`)}
                     className={fieldClass}
                   />
