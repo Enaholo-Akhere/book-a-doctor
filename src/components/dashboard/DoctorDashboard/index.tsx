@@ -16,6 +16,7 @@ import {
   Star,
   UserCog,
   Users,
+  Wallet,
 } from 'lucide-react';
 import Error from '@/components/Error';
 import Loading from '@/components/Loader';
@@ -37,12 +38,14 @@ import Profile from './Profile';
 import PatientDrawer from './PatientDrawer';
 import Records from './Records';
 import Verification from './Verification';
+import Earnings from './Earnings';
 import { useConsultations } from '@/Hook/useConsultations';
 import { DoctorTab, patientsFrom } from './doctorUtils';
 
 const TABS: { key: DoctorTab; label: string; short: string; icon: typeof LayoutDashboard }[] = [
   { key: 'overview', label: 'Overview', short: 'Home', icon: LayoutDashboard },
   { key: 'appointments', label: 'Appointments', short: 'Bookings', icon: CalendarDays },
+  { key: 'earnings', label: 'Earnings', short: 'Earnings', icon: Wallet },
   { key: 'patients', label: 'Patients', short: 'Patients', icon: Users },
   { key: 'records', label: 'Consultation records', short: 'Records', icon: FileText },
   { key: 'reviews', label: 'Reviews', short: 'Reviews', icon: Star },
@@ -53,6 +56,7 @@ const TABS: { key: DoctorTab; label: string; short: string; icon: typeof LayoutD
 const TITLES: Record<DoctorTab, { title: string; subtitle: string }> = {
   overview: { title: 'Dashboard', subtitle: '' },
   appointments: { title: 'Appointments', subtitle: 'Review requests and manage your bookings' },
+  earnings: { title: 'Earnings', subtitle: 'What you’ve earned and when you’ll be paid' },
   patients: { title: 'Patients', subtitle: 'Everyone who has booked you, with their health summary' },
   records: { title: 'Consultation records', subtitle: 'Review AI-drafted summaries of recorded calls' },
   reviews: { title: 'Reviews', subtitle: 'Feedback from your patients' },
@@ -211,7 +215,7 @@ const DoctorDashboard = () => {
               </div>
               {approved ? <BadgeCheck size={20} className='text-emerald-600' aria-label='Verified' /> : <Clock3 size={20} className='text-amber-600' aria-label='Pending approval' />}
             </div>
-            <nav aria-label='Dashboard' className='mb-6 grid grid-cols-7 gap-1 rounded-2xl border border-slate-100 bg-white p-1 lg:hidden'>
+            <nav aria-label='Dashboard' className='mb-6 grid grid-cols-4 gap-1 sm:grid-cols-8 rounded-2xl border border-slate-100 bg-white p-1 lg:hidden'>
               {TABS.map(({ key, short, icon: Icon }) => (
                 <button
                   key={key}
@@ -255,6 +259,7 @@ const DoctorDashboard = () => {
               />
             )}
             {tab === 'appointments' && <AppointmentsPanel appointments={doctor.appointments} onOpenPatient={setPatientId} />}
+            {tab === 'earnings' && <Earnings />}
             {tab === 'patients' && <Patients appointments={doctor.appointments} onOpenPatient={setPatientId} />}
             {tab === 'records' && <Records />}
             {tab === 'reviews' && <Reviews doctor={doctor} />}
