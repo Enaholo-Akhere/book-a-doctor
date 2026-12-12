@@ -14,7 +14,7 @@ const AiChatConsent = ({ signedIn, onAccept, onDecline }: Props) => {
   const points = [
     {
       icon: Stethoscope,
-      text: "You're chatting with an AI, not a doctor. Answers are general information only, not medical advice. In an emergency, call your local emergency number (112, 911 or 999).",
+      text: "You're chatting with an AI, not a doctor. Answers are general information only, not medical advice. In an emergency, call your local emergency number straight away.",
     },
     {
       icon: EyeOff,
@@ -22,7 +22,7 @@ const AiChatConsent = ({ signedIn, onAccept, onDecline }: Props) => {
     },
     {
       icon: Globe2,
-      text: 'Messages are processed by our AI provider (Groq). Short medical search terms, never your message, are sent to MedlinePlus (U.S. National Library of Medicine) to find trusted sources.',
+      text: 'Messages are processed by our AI provider (Groq). Short medical search terms, never your message, are sent to MedlinePlus (National Library of Medicine) to find trusted sources.',
     },
     signedIn
       ? {
