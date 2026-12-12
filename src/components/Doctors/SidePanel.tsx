@@ -1,6 +1,10 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { BellRing, CalendarCheck2, ShieldCheck } from 'lucide-react';
+import { isAxiosError } from 'axios';
 import { doctorsInterface } from '@/types/doctors.ds';
 import Button from '../Button';
-import { formatTime } from '@/utils/formatDate';
 import { useBookingsFlutterwave, useBookingsStripe } from '@/Hook/useBooking';
 import { toast } from 'react-hot-toast';
 import { handleAxiosError } from '@/utils/axiosError';
@@ -9,124 +13,141 @@ import { useRedirectToLogin } from '@/routes/redirect';
 import Loading from '../Loader';
 import { formatCurrency } from '@/utils/formartCurrency';
 import { useAmount } from '@/Hook/useAmount';
+import SlotPicker from '../Scheduling/SlotPicker';
+import { BorderBeam } from '../ui/magic/BorderBeam';
+import { browserTimeZone, type Slot } from '@/services/schedule.service';
+import { queryClient } from '@/library/provider/reactQuery';
+import { AVAILABILITY_KEY } from '@/Hook/useSchedule';
+import { clock, longDay, zoneLabel } from '@/utils/appointmentTime';
+
+/** Keeps the chosen time across the login redirect. */
+const storageKey = (doctorId: string) => `careconnect:slot:${doctorId}`;
 
 const SidePanel = ({ data }: { data: doctorsInterface }) => {
   const { mutate, isPending: sIsPending } = useBookingsStripe();
   const { mutate: fMutate, isPending: fIsPending } = useBookingsFlutterwave();
   const geolocation = useAuthStore((state) => state.geolocation);
+  const user = useAuthStore((state) => state.user);
+  const redirectToLogin = useRedirectToLogin();
+  const { price, isLoading } = useAmount(data.ticketPrice);
+  const [slot, setSlotState] = useState<Slot | null>(null);
 
   const isPending = sIsPending || fIsPending;
+  const isDoctorViewer = user?.role === 'doctor' || user?.role === 'admin';
 
-  const user = useAuthStore((state) => state.user);
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(storageKey(data._id));
+      if (saved) setSlotState(JSON.parse(saved));
+    } catch {
+      /* private mode: ignore */
+    }
+  }, [data._id]);
 
-  const redirectToLogin = useRedirectToLogin();
-
-  const { price, isLoading } = useAmount(data.ticketPrice);
-
-  const userSet = new Set(user?.appointments);
-
-  const disabledButton = data?.appointments?.some((app) => userSet.has(app));
-
-  const handleBookingStripe = () => {
-    mutate(
-      { doctorId: data?._id ? data._id : '' },
-      {
-        onSuccess: (data) => {
-          if (data?.url) {
-            window.location.href = data.url;
-          } else {
-            toast.error('Failed to create booking session.');
-          }
-        },
-        onError: (error) => {
-          toast.error(handleAxiosError(error));
-        },
+  const setSlot = useCallback(
+    (s: Slot | null) => {
+      setSlotState(s);
+      try {
+        if (s) sessionStorage.setItem(storageKey(data._id), JSON.stringify(s));
+        else sessionStorage.removeItem(storageKey(data._id));
+      } catch {
+        /* ignore */
       }
-    );
+    },
+    [data._id]
+  );
+
+  const onBookingError = (error: unknown) => {
+    // 409: someone else took the time while this patient was deciding.
+    if (isAxiosError(error) && error.response?.status === 409) {
+      setSlot(null);
+      queryClient.invalidateQueries({ queryKey: [AVAILABILITY_KEY, data._id] });
+    }
+    toast.error(handleAxiosError(error));
   };
 
-  const handleBookingFlutterwave = () => {
-    if (data && user) {
-      fMutate(
-        {
-          // The payer is the logged-in patient, not the doctor.
-          email: user.email,
-          amount: price,
-          name: user.name,
-          doctorId: data._id,
-        },
-        {
-          onSuccess: (resp) => {
-            if (resp.data.link) {
-              window.location.href = resp.data.link;
-            } else {
-              toast.error('Failed to create booking session.');
-            }
-          },
-          onError: (error) => {
-            toast.error(handleAxiosError(error));
-          },
-        }
-      );
+  const goTo = (url?: string) => {
+    if (!url) return toast.error('Failed to create booking session.');
+    try {
+      sessionStorage.removeItem(storageKey(data._id));
+    } catch {
+      /* ignore */
+    }
+    window.location.href = url;
+  };
+
+  const book = () => {
+    if (!slot) return toast.error('Please choose a time first');
+    if (!user) return redirectToLogin();
+    const timezone = browserTimeZone();
+    if (geolocation?.provider === 'stp') {
+      mutate({ doctorId: data._id, start: slot.start, timezone }, { onSuccess: (res) => goTo(res?.url), onError: onBookingError });
     } else {
-      toast.error('Doctor info not found');
+      fMutate(
+        // The payer is the logged-in patient, not the doctor.
+        { email: user.email, amount: price, name: user.name, doctorId: data._id, start: slot.start, timezone },
+        { onSuccess: (resp) => goTo(resp?.data?.link), onError: onBookingError }
+      );
     }
   };
 
-  const handleBookingFNStripe = () =>
-    user ? handleBookingStripe() : redirectToLogin();
-
-  const handleBookingFNFlutterwave = () =>
-    user ? handleBookingFlutterwave() : redirectToLogin();
   return (
     <>
       {isLoading && <Loading />}
       {!isLoading && geolocation && (
-        <div className='shadow-xl p-3 lg:p-5 rounded-md '>
+        <div className='rounded-2xl border border-slate-100 bg-white p-4 shadow-xl lg:p-5'>
           <div className='flex items-center justify-between'>
-            <p className='text__para mt-0 font-semibold'>Ticket Price</p>
-            <span className='text-[16px] leading-7 lg:text-[22px] lg:leading-8 text-headingColor font-bold '>
+            <p className='text__para mt-0 font-semibold'>Consultation fee</p>
+            <span className='text-[16px] font-bold leading-7 text-headingColor lg:text-[22px] lg:leading-8'>
               {formatCurrency(price, geolocation.currency)}
             </span>
           </div>
-          <div className='mt-[30px] '>
-            <p className='text__para mt-0 font-semibold text-headingColor '>
-              Available time slots:
+
+          <div className='mt-5 border-t border-slate-100 pt-5'>
+            <p className='mb-3 flex items-center gap-2 font-semibold text-headingColor'>
+              <CalendarCheck2 size={18} className='text-primaryColor' aria-hidden /> Choose a time
             </p>
-            <ul className='mt-3'>
-              {data?.timeSlots?.map((slot) => (
-                <li
-                  key={slot._id}
-                  className='flex items-center justify-between mb-2'
-                >
-                  <p className='text-[15px] leading-6 text-textColor font-semibold'>
-                    {slot.day}
-                  </p>
-                  <p className='text-[15px] leading-6 text-textColor font-semibold'>
-                    {formatTime({ time: slot.startingTime.toString() })} -{' '}
-                    {formatTime({ time: slot.endingTime.toString() })}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <SlotPicker doctorId={data._id} doctorName={data.name} value={slot} onChange={setSlot} compact />
           </div>
+
+          <AnimatePresence>
+            {slot && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className='overflow-hidden'
+              >
+                <div className='relative mt-5 rounded-xl bg-primaryColor/5 p-4'>
+                  <BorderBeam size={70} duration={5} />
+                  <p className='text-[11px] font-semibold uppercase tracking-wider text-primaryColor'>Your appointment</p>
+                  <p className='mt-1 font-semibold text-headingColor'>{longDay(slot.start)}</p>
+                  <p className='text-sm text-slate-600'>
+                    {clock(slot.start)} – {clock(slot.end)} ({zoneLabel(browserTimeZone(), new Date(slot.start))})
+                  </p>
+                  <ul className='mt-3 space-y-1 text-xs text-slate-500'>
+                    <li className='flex items-center gap-1.5'>
+                      <ShieldCheck size={13} className='text-primaryColor' aria-hidden /> Held for you for 30 minutes while you pay
+                    </li>
+                    <li className='flex items-center gap-1.5'>
+                      <BellRing size={13} className='text-primaryColor' aria-hidden /> Reminders 24 hours and 1 hour before
+                    </li>
+                  </ul>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <Button
-            title={
-              isPending
-                ? 'Processing...'
-                : disabledButton
-                  ? 'Already Booked!'
-                  : 'Book Appointment'
-            }
-            classNameProps='btn px-2 w-full rounded-md py-4 '
-            onClick={
-              geolocation?.provider === 'stp'
-                ? handleBookingFNStripe
-                : handleBookingFNFlutterwave
-            }
-            bgColor={`${isPending || disabledButton ? 'bg-slate-500 ' : 'bg-primaryColor'}`}
-            disabled={isPending || disabledButton}
+            title={isPending ? 'Processing...' : slot ? `Book ${clock(slot.start)} appointment` : 'Choose a time to book'}
+            classNameProps='btn mt-5 w-full rounded-md px-2 py-4'
+            onClick={book}
+            bgColor={isPending || !slot || isDoctorViewer ? 'bg-slate-400' : 'bg-primaryColor'}
+            disabled={isPending || !slot || isDoctorViewer}
           />
+          <p className='mt-2 text-center text-[11px] text-slate-400'>
+            {isDoctorViewer ? 'Sign in as a patient to book.' : 'Free rescheduling or cancellation up to 24 hours before.'}
+          </p>
         </div>
       )}
     </>

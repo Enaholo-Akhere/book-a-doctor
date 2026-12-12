@@ -7,8 +7,27 @@ import { Avatar, Badge, Card, EmptyState, fieldClass } from '../shared/ui';
 import { STATUS_TONE, statusLabel } from '../shared/status';
 import StatusActions from './StatusActions';
 import { formatUsd } from './doctorUtils';
+import { appointmentPhase, byAppointmentTime, clock, relativeTime, shortDay } from '@/utils/appointmentTime';
 
-type Filter = 'pending' | 'approved' | 'cancelled' | 'all';
+/** "Mon 14 Dec, 9:30 AM" (or a note for bookings that have no time). */
+const When = ({ a }: { a: appointments }) => {
+  if (!a.appointmentStart || a.needsReschedule) return <span className='text-xs text-amber-700'>Patient choosing a time</span>;
+  const phase = appointmentPhase(a);
+  return (
+    <span className='block'>
+      <span className={`block font-medium ${a.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-headingColor'}`}>
+        {shortDay(a.appointmentStart)}, {clock(a.appointmentStart)}
+      </span>
+      <span className='block text-xs text-slate-500'>
+        {phase === 'live' ? 'Happening now' : phase === 'past' ? 'Completed' : phase === 'cancelled' ? 'Cancelled' : relativeTime(a.appointmentStart)}
+      </span>
+    </span>
+  );
+};
+
+type Filter = 'upcoming' | 'pending' | 'approved' | 'cancelled' | 'all';
+
+const isUpcoming = (a: appointments) => ['upcoming', 'soon', 'live', 'unscheduled'].includes(appointmentPhase(a));
 
 const AppointmentsPanel = ({
   appointments: list = [],
@@ -19,14 +38,18 @@ const AppointmentsPanel = ({
 }) => {
   const stats = appointmentStats(list);
   // Start on the action queue when there is one.
-  const [filter, setFilter] = useState<Filter>(stats.pending ? 'pending' : 'all');
+  const [filter, setFilter] = useState<Filter>(stats.pending ? 'pending' : 'upcoming');
   const [query, setQuery] = useState('');
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return list
-      .filter((a) => (filter === 'all' || a.status === filter) && (!q || a.user?.name?.toLowerCase().includes(q) || a.user?.email?.toLowerCase().includes(q)))
-      .sort(newestFirst);
+      .filter(
+        (a) =>
+          (filter === 'all' || (filter === 'upcoming' ? isUpcoming(a) : a.status === filter)) &&
+          (!q || a.user?.name?.toLowerCase().includes(q) || a.user?.email?.toLowerCase().includes(q))
+      )
+      .sort(filter === 'upcoming' ? byAppointmentTime : newestFirst);
   }, [list, filter, query]);
 
   if (list.length === 0) {
@@ -42,9 +65,10 @@ const AppointmentsPanel = ({
   }
 
   const filters: { key: Filter; label: string; count: number }[] = [
+    { key: 'upcoming', label: 'Upcoming', count: list.filter(isUpcoming).length },
     { key: 'pending', label: 'Requests', count: stats.pending },
     { key: 'approved', label: 'Confirmed', count: stats.approved },
-    { key: 'cancelled', label: 'Declined', count: stats.cancelled },
+    { key: 'cancelled', label: 'Cancelled', count: stats.cancelled },
     { key: 'all', label: 'All', count: stats.total },
   ];
 
@@ -100,7 +124,7 @@ const AppointmentsPanel = ({
             <thead className='bg-slate-50/80 text-left text-xs font-medium uppercase tracking-wide text-slate-500'>
               <tr>
                 <th className='px-5 py-3'>Patient</th>
-                <th className='px-3 py-3'>Requested</th>
+                <th className='px-3 py-3'>Appointment</th>
                 <th className='px-3 py-3'>Fee</th>
                 <th className='px-3 py-3'>Status</th>
                 <th className='px-5 py-3 text-right'>Action</th>
@@ -118,7 +142,9 @@ const AppointmentsPanel = ({
                       </div>
                     </div>
                   </td>
-                  <td className='px-3 py-3.5 text-slate-600'>{formatDate({ date: a.createdAt })}</td>
+                  <td className='px-3 py-3.5 text-slate-600'>
+                    <When a={a} />
+                  </td>
                   <td className='px-3 py-3.5'>
                     <span className='font-medium tabular-nums text-headingColor'>{formatUsd(Number(a.ticketPrice) || 0)}</span>
                     <span className={`ml-2 text-xs ${a.isPaid ? 'text-emerald-700' : 'text-slate-400'}`}>{a.isPaid ? 'Paid' : 'Unpaid'}</span>
@@ -128,7 +154,7 @@ const AppointmentsPanel = ({
                   </td>
                   <td className='px-5 py-3.5'>
                     <div className='flex justify-end'>
-                      {a.status === 'pending' ? <StatusActions appointment={a} compact /> : <ChevronRight size={16} className='text-slate-300' />}
+                      {a.status === 'pending' || isUpcoming(a) ? <StatusActions appointment={a} compact /> : <ChevronRight size={16} className='text-slate-300' />}
                     </div>
                   </td>
                 </tr>
@@ -145,12 +171,12 @@ const AppointmentsPanel = ({
                   <span className='min-w-0 flex-1'>
                     <span className='block truncate text-sm font-semibold text-headingColor'>{a.user?.name}</span>
                     <span className='block truncate text-xs text-slate-500'>
-                      {formatDate({ date: a.createdAt })} · {formatUsd(Number(a.ticketPrice) || 0)} · {a.isPaid ? 'Paid' : 'Unpaid'}
+                      {a.appointmentStart && !a.needsReschedule ? `${shortDay(a.appointmentStart)}, ${clock(a.appointmentStart)}` : `Requested ${formatDate({ date: a.createdAt })}`} · {formatUsd(Number(a.ticketPrice) || 0)} · {a.isPaid ? 'Paid' : 'Unpaid'}
                     </span>
                   </span>
                   <Badge tone={STATUS_TONE[a.status]}>{statusLabel(a.status)}</Badge>
                 </button>
-                {a.status === 'pending' && (
+                {(a.status === 'pending' || isUpcoming(a)) && (
                   <div className='mt-3 pl-[52px]'>
                     <StatusActions appointment={a} />
                   </div>

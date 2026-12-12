@@ -44,7 +44,8 @@ const PaymentSuccessPage = () => {
         </div>
         <h1 className='text-lg font-medium mb-1'>Payment successful</h1>
         <p className='text-sm text-slate-500 mb-6'>
-          Your booking has been confirmed
+          Your appointment is confirmed. We&apos;ve emailed you the details and a calendar invite, and we&apos;ll remind you 24
+          hours and 1 hour before.
         </p>
 
         <div className='bg-slate-50 rounded-lg p-4 text-left text-sm space-y-3'>
@@ -69,7 +70,7 @@ const PaymentSuccessPage = () => {
         </div>
         <Button
           title='Go to my bookings'
-          onClick={() => (window.location.href = '/users/profile/me')}
+          onClick={() => (window.location.href = '/users/profile/me?tab=appointments')}
           bgColor='bg-slate-900'
           txtColor='text-white'
           bgHover='hover:bg-slate-600'

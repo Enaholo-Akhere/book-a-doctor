@@ -13,12 +13,15 @@ import {
   TrendingUp,
   Users,
   Wallet,
+  CalendarCheck2,
 } from 'lucide-react';
 import { doctorsInterface } from '@/types/doctors.ds';
 import { formatDate } from '@/utils/formatDate';
 import { useChatUIStore } from '@/store/chatUIStore';
 import { appointmentStats, greeting, newestFirst } from '../shared/healthUtils';
 import { Avatar, Badge, Card, CardHeader, EmptyState, StatTile, primaryBtn, secondaryBtn } from '../shared/ui';
+import { BorderBeam } from '@/components/ui/magic/BorderBeam';
+import { appointmentPhase, byAppointmentTime, clock, relativeTime, shortDay } from '@/utils/appointmentTime';
 import StatusActions from './StatusActions';
 import BookingsChart from './BookingsChart';
 import {
@@ -49,6 +52,10 @@ const Overview = ({ doctor, onNavigate, onOpenPatient, updatedAt, onRefresh, isR
   const pending = list.filter((a) => a.status === 'pending').sort(newestFirst);
   const patients = patientsFrom(list);
   const today = slotsForDay(doctor.timeSlots);
+  const upcoming = list
+    .filter((a) => ['upcoming', 'soon', 'live'].includes(appointmentPhase(a)))
+    .sort(byAppointmentTime)
+    .slice(0, 5);
   const week = weeklyBookings(list);
   const thisWeek = week[week.length - 1]?.count ?? 0;
   const lastWeek = week[week.length - 2]?.count ?? 0;
@@ -126,6 +133,54 @@ const Overview = ({ doctor, onNavigate, onOpenPatient, updatedAt, onRefresh, isR
             </div>
           </div>
         </Card>
+      )}
+
+      {/* Upcoming consultations */}
+      {upcoming.length > 0 && (
+        <div className='relative overflow-hidden rounded-2xl border border-primaryColor/20 bg-white'>
+          <BorderBeam size={90} duration={8} />
+          <CardHeader
+            title='Upcoming consultations'
+            description='Booked times, shown in your time zone'
+            icon={<CalendarCheck2 size={18} />}
+            action={
+              <button type='button' onClick={() => onNavigate('appointments')} className='cursor-pointer text-sm font-medium text-primaryColor hover:underline'>
+                View all
+              </button>
+            }
+          />
+          <ul className='divide-y divide-slate-100 border-t border-slate-100'>
+            {upcoming.map((a) => {
+              const phase = appointmentPhase(a);
+              return (
+                <li key={a._id}>
+                  <button
+                    type='button'
+                    onClick={() => a.user?._id && onOpenPatient(a.user._id)}
+                    className='flex w-full cursor-pointer items-center gap-3 px-5 py-3 text-left transition hover:bg-slate-50 sm:px-6'
+                  >
+                    <div className='grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primaryColor/10 text-center'>
+                      <span className='text-[10px] font-semibold uppercase text-primaryColor'>
+                        {new Date(a.appointmentStart!).toLocaleDateString(undefined, { month: 'short' })}
+                      </span>
+                      <span className='-mt-1 text-base font-bold text-headingColor'>{new Date(a.appointmentStart!).getDate()}</span>
+                    </div>
+                    <div className='min-w-0 flex-1'>
+                      <p className='truncate text-sm font-semibold text-headingColor'>{a.user?.name}</p>
+                      <p className='text-xs text-slate-500'>
+                        {shortDay(a.appointmentStart!)}, {clock(a.appointmentStart!)}
+                        {a.appointmentEnd ? ` – ${clock(a.appointmentEnd)}` : ''}
+                      </p>
+                    </div>
+                    <Badge tone={phase === 'live' ? 'emerald' : phase === 'soon' ? 'amber' : 'gray'}>
+                      {phase === 'live' ? 'Now' : relativeTime(a.appointmentStart!)}
+                    </Badge>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       {/* KPIs */}

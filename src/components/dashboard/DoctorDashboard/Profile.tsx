@@ -21,6 +21,7 @@ import { useAuthStore } from '@/store/authStore';
 import { handleAxiosError } from '@/utils/axiosError';
 import { Card, CardHeader, Field, fieldClass, primaryBtn, secondaryBtn } from '../shared/ui';
 import { DAYS } from './doctorUtils';
+import { browserTimeZone } from '@/services/schedule.service';
 
 const avatar: string = avatarAsset.src;
 
@@ -40,6 +41,19 @@ const SPECIALIZATIONS = [
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
+/** Every IANA zone the browser knows, with the doctor's current and detected zones guaranteed present. */
+const timeZoneOptions = (current?: string) => {
+  let zones: string[] = [];
+  try {
+    zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
+  } catch {
+    zones = [];
+  }
+  return Array.from(new Set([...(current ? [current] : []), browserTimeZone(), 'UTC', ...zones])).sort((a, b) =>
+    a === 'UTC' ? -1 : b === 'UTC' ? 1 : a.localeCompare(b)
+  );
+};
+
 const toDate = (v: unknown) =>
   v instanceof Date ? v.toISOString().split('T')[0] : String(v ?? '').slice(0, 10);
 const toTime = (v: unknown) =>
@@ -55,6 +69,8 @@ const defaultsFrom = (d: doctorsInterface): editDoctorType => ({
   about: d.about ?? '',
   specialization: d.specialization ?? '',
   ticketPrice: d.ticketPrice ? String(d.ticketPrice) : '',
+  timezone: d.timezone || browserTimeZone(),
+  slotDuration: String(d.slotDuration ?? 30) as editDoctorType['slotDuration'],
   qualifications: (d.qualifications ?? []).map((q) => ({
     startDate: toDate(q.startDate),
     endDate: toDate(q.endDate),
@@ -115,6 +131,8 @@ const Profile = ({ data: doctor }: { data: doctorsInterface }) => {
     formData.append('qualifications', JSON.stringify(data.qualifications));
     formData.append('experiences', JSON.stringify(data.experiences));
     formData.append('timeSlots', JSON.stringify(data.timeSlots));
+    formData.append('timezone', data.timezone);
+    formData.append('slotDuration', data.slotDuration);
     if (data.photo instanceof FileList && data.photo.length > 0) {
       formData.append('photo', data.photo[0]);
     } else {
@@ -287,7 +305,7 @@ const Profile = ({ data: doctor }: { data: doctorsInterface }) => {
       <Card>
         <CardHeader
           title='Weekly availability'
-          description='Patients can only book you during these hours'
+          description='Patients book appointments inside these hours, in your time zone'
           icon={<CalendarClock size={18} />}
           action={
             <button
@@ -302,6 +320,31 @@ const Profile = ({ data: doctor }: { data: doctorsInterface }) => {
           }
         />
         <div className='space-y-3 px-5 pb-5 sm:px-6'>
+          {!doctor.timezone && (
+            <p className='rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800'>
+              Please confirm your time zone below and save. Until you do, patients see your hours in UTC.
+            </p>
+          )}
+          <div className='grid gap-3 sm:grid-cols-2'>
+            <Field label='Your time zone' htmlFor='timezone' error={errors.timezone?.message} hint='Your hours below are in this time zone.'>
+              <select id='timezone' {...register('timezone')} className={fieldClass}>
+                {timeZoneOptions(doctor.timezone).map((tz) => (
+                  <option key={tz} value={tz}>
+                    {tz.replace(/_/g, ' ')}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label='Appointment length' htmlFor='slotDuration' error={errors.slotDuration?.message} hint='Your hours are split into slots of this length.'>
+              <select id='slotDuration' {...register('slotDuration')} className={fieldClass}>
+                {['15', '20', '30', '45', '60'].map((m) => (
+                  <option key={m} value={m}>
+                    {m} minutes
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
           {timeSlots.fields.length === 0 && (
             <p className='rounded-xl bg-slate-50 p-4 text-sm text-slate-500'>
               No hours yet. Add the days and times you consult.

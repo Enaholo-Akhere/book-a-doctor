@@ -56,6 +56,8 @@ const editDoctorSchema = z.object({
             }
         )
     ),
+    timezone: z.string().min(1, 'Choose your time zone'),
+    slotDuration: z.enum(['15', '20', '30', '45', '60'], { message: 'Choose an appointment length' }),
     timeSlots: z.array(
         z.object({
             startingTime: z.string().min(1, 'Starting time is required'),

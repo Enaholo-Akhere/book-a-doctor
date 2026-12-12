@@ -2,6 +2,9 @@
 import { useBookingSessionStripe } from '@/Hook/useBooking';
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import AppointmentActions from '@/components/Scheduling/AppointmentActions';
+import { clock, longDay, zoneLabel } from '@/utils/appointmentTime';
+import { browserTimeZone } from '@/services/schedule.service';
 
 // ── Icons (keep all your existing icon components) ──────────────────────────
 const CheckIcon = () => (
@@ -253,6 +256,23 @@ const CheckoutSuccess = () => {
         <div className='px-8 pt-7 pb-8'>
           {/* Appointment details */}
           <div className='space-y-5 mb-7'>
+            {booking?.appointmentStart && (
+              <>
+                <Detail
+                  icon={<CalendarIcon />}
+                  label='Appointment'
+                  value={`${longDay(booking.appointmentStart)}, ${clock(booking.appointmentStart)}${
+                    booking.appointmentEnd ? ` – ${clock(booking.appointmentEnd)}` : ''
+                  } (${zoneLabel(browserTimeZone(), new Date(booking.appointmentStart))})`}
+                />
+                {booking.isPaid && (
+                  <div className='pl-12'>
+                    <AppointmentActions appointment={booking} />
+                  </div>
+                )}
+                <div className='h-px bg-slate-100' />
+              </>
+            )}
             <Detail
               icon={<UserIcon />}
               label='Healthcare Professional'
@@ -271,7 +291,7 @@ const CheckoutSuccess = () => {
             <div className='h-px bg-slate-100' />
             <Detail
               icon={<CalendarIcon />}
-              label='Booked On'
+              label='Paid On'
               value={isLoading ? '...' : bookedOn}
             />
           </div>

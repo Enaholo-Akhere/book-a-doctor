@@ -1,4 +1,6 @@
-import { Calendar, ShieldCheck, CheckCircle, ArrowRight } from 'lucide-react';
+import { Calendar, ShieldCheck, CheckCircle, ArrowRight, Clock, AlertCircle } from 'lucide-react';
+import AppointmentActions from '@/components/Scheduling/AppointmentActions';
+import { appointmentPhase, clock, relativeTime, shortDay } from '@/utils/appointmentTime';
 import { appointments } from '@/types/doctors.ds';
 import { formatDate } from '@/utils/formatDate';
 import { useAmount } from '@/Hook/useAmount';
@@ -72,7 +74,12 @@ export default function BookingCard({
     setBookingDetails(appointment);
   };
 
-  const { price } = useAmount(paymentDetail?.amountPaid);
+  // useAmount converts a USD amount into the viewer's currency, so give it the
+  // USD base price (amountPaid is already in the payer's currency, and Stripe
+  // bookings made before this change have no paymentDetail at all).
+  const { price } = useAmount(paymentDetail?.baseAmount ?? Number(appointment.ticketPrice));
+  const phase = appointmentPhase(appointment);
+  const start = appointment.appointmentStart;
 
   return (
     <div className='bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md hover:border-slate-200 transition-all duration-200 p-5'>
@@ -110,13 +117,39 @@ export default function BookingCard({
 
       <div className='h-px bg-slate-100 mb-4' />
 
-      {/* Price + date */}
+      {/* When */}
+      {start && phase !== 'unscheduled' ? (
+        <div className={`mb-4 flex items-center gap-3 rounded-xl px-3 py-2.5 ${phase === 'cancelled' || phase === 'past' ? 'bg-slate-50' : 'bg-primaryColor/5'}`}>
+          <div className='grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-white text-center shadow-sm'>
+            <span className='text-[10px] font-semibold uppercase text-primaryColor'>{new Date(start).toLocaleDateString(undefined, { month: 'short' })}</span>
+            <span className='-mt-1 text-base font-bold text-headingColor'>{new Date(start).getDate()}</span>
+          </div>
+          <div className='min-w-0'>
+            <p className={`text-sm font-semibold ${phase === 'cancelled' ? 'text-slate-400 line-through' : 'text-headingColor'}`}>
+              {shortDay(start)}, {clock(start)}
+            </p>
+            <p className='flex items-center gap-1 text-xs text-slate-500'>
+              <Clock size={12} />
+              {phase === 'cancelled' ? 'Cancelled' : phase === 'past' ? 'Completed' : phase === 'live' ? 'Happening now' : relativeTime(start)}
+            </p>
+          </div>
+        </div>
+      ) : phase === 'unscheduled' ? (
+        <div className='mb-4 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800'>
+          <AlertCircle size={16} className='mt-0.5 shrink-0' />
+          <span>
+            <strong className='font-semibold'>No time chosen yet.</strong> Pick a time for this paid consultation.
+          </span>
+        </div>
+      ) : null}
+
+      {/* Price + booked on */}
       <div className='flex items-center justify-between mb-4'>
         <div>
           <p className='text-[11px] font-medium text-slate-400 uppercase tracking-widest mb-0.5'>
-            Ticket price
+            Fee
           </p>
-          <p className='text-2xl font-semibold text-slate-900'>
+          <p className='text-xl font-semibold text-slate-900'>
             {formatCurrency(price, paymentDetail?.customerCurrency ?? 'USD')}
           </p>
         </div>
@@ -129,6 +162,10 @@ export default function BookingCard({
             <span>{formatDate({ date: createdAt })}</span>
           </div>
         </div>
+      </div>
+
+      <div className='mb-3'>
+        <AppointmentActions appointment={appointment} />
       </div>
 
       {/* CTA */}

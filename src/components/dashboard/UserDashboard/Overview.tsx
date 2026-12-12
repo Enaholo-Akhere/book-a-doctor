@@ -18,6 +18,8 @@ import {
 import { user } from '@/types/users';
 import { appointments } from '@/types/doctors.ds';
 import { formatDate } from '@/utils/formatDate';
+import NextAppointmentCard from '@/components/Scheduling/NextAppointmentCard';
+import { byAppointmentTime, clock, nextAppointment, shortDay } from '@/utils/appointmentTime';
 import { useChatUIStore } from '@/store/chatUIStore';
 import {
   DashboardTab,
@@ -26,7 +28,6 @@ import {
   bmiFrom,
   careTeam,
   greeting,
-  newestFirst,
   profileTasks,
 } from '../shared/healthUtils';
 import { Avatar, Badge, Card, CardHeader, EmptyState, StatTile, primaryBtn, secondaryBtn } from '../shared/ui';
@@ -44,7 +45,9 @@ const Overview = ({ user, onNavigate, onOpenAppointment }: OverviewProps) => {
 
   const list = user.appointments ?? [];
   const stats = appointmentStats(list);
-  const recent = [...list].sort(newestFirst).slice(0, 4);
+  const recent = [...list].sort(byAppointmentTime).slice(0, 4);
+  const next = nextAppointment(list);
+  const unscheduled = list.filter((a) => a.isPaid && a.status !== 'cancelled' && (!a.appointmentStart || a.needsReschedule));
   const team = careTeam(list).slice(0, 4);
   const tasks = profileTasks(user);
   const done = tasks.filter((t) => t.done).length;
@@ -91,6 +94,24 @@ const Overview = ({ user, onNavigate, onOpenAppointment }: OverviewProps) => {
         </div>
       </div>
 
+      {/* Next appointment */}
+      {next && <NextAppointmentCard appointment={next} />}
+      {unscheduled.length > 0 && (
+        <button
+          type='button'
+          onClick={() => onNavigate('appointments')}
+          className='flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-left text-sm text-amber-900 hover:bg-amber-100/70'
+        >
+          <span>
+            <strong className='font-semibold'>
+              {unscheduled.length} paid consultation{unscheduled.length > 1 ? 's' : ''} without a time.
+            </strong>{' '}
+            Choose a time so we can remind you.
+          </span>
+          <ArrowRight size={16} className='shrink-0' />
+        </button>
+      )}
+
       {/* Stats */}
       <div className='grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4'>
         <StatTile label='Appointments' value={stats.total} icon={<CalendarClock size={16} />} />
@@ -103,8 +124,8 @@ const Overview = ({ user, onNavigate, onOpenAppointment }: OverviewProps) => {
         {/* Recent appointments */}
         <Card className='lg:col-span-3'>
           <CardHeader
-            title='Recent appointments'
-            description='Your latest bookings and their status'
+            title='Appointments'
+            description='Upcoming first, then your past bookings'
             icon={<CalendarClock size={18} />}
             action={
               list.length > 0 && (
@@ -142,7 +163,10 @@ const Overview = ({ user, onNavigate, onOpenAppointment }: OverviewProps) => {
                     <div className='min-w-0 flex-1'>
                       <p className='truncate text-sm font-semibold text-headingColor'>{a.doctor?.name}</p>
                       <p className='truncate text-xs text-slate-500 capitalize'>
-                        {a.doctor?.specialization} · Booked {formatDate({ date: a.createdAt })}
+                        {a.doctor?.specialization} ·{' '}
+                        {a.appointmentStart && !a.needsReschedule
+                          ? `${shortDay(a.appointmentStart)}, ${clock(a.appointmentStart)}`
+                          : `Booked ${formatDate({ date: a.createdAt })}`}
                       </p>
                     </div>
                     <Badge tone={STATUS_TONE[a.status]}>{statusLabel(a.status)}</Badge>

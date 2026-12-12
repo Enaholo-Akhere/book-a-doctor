@@ -6,7 +6,9 @@ import {
   Star,
 } from 'lucide-react';
 import { appointments } from '@/types/doctors.ds';
-import { formatTime } from '@/utils/formatDate';
+import AppointmentActions from '@/components/Scheduling/AppointmentActions';
+import { browserTimeZone } from '@/services/schedule.service';
+import { clock, longDay, zoneLabel } from '@/utils/appointmentTime';
 import { useAmount } from '@/Hook/useAmount';
 import { formatCurrency } from '@/utils/formartCurrency';
 
@@ -94,33 +96,6 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-function InfoRow({
-  icon,
-  day,
-  value,
-  value2,
-}: {
-  icon: React.ReactNode;
-  day: string;
-  value: string;
-  value2: string;
-}) {
-  return (
-    <div className='flex items-center justify-between py-2.5 border-b border-slate-100 last:border-0 '>
-      <span className='flex items-center gap-2 text-sm text-slate-500'>
-        {icon}
-        {/* {label} */}
-      </span>
-      <span className='text-sm text-slate-800 font-[family-name:var(--font-cormorant)] font-semibold'>
-        <span className='uppercase font-semibold text-[18px] font-[family-name:var(--font-cormorant)] text-primaryColor'>
-          {day}{' '}
-        </span>{' '}
-        {value} - {value2}
-      </span>
-    </div>
-  );
-}
-
 const BookingDetails = ({
   appointment,
   onBack,
@@ -129,7 +104,10 @@ const BookingDetails = ({
   const { _id, doctor, user, isPaid, status, paymentPlatform, paymentDetail } =
     appointment;
 
-  const { price } = useAmount(paymentDetail?.amountPaid);
+  // useAmount converts a USD amount into the viewer's currency, so give it the
+  // USD base price (amountPaid is already in the payer's currency, and Stripe
+  // bookings made before this change have no paymentDetail at all).
+  const { price } = useAmount(paymentDetail?.baseAmount ?? Number(appointment.ticketPrice));
 
   return (
     <div className='w-full mx-auto px-5'>
@@ -213,21 +191,31 @@ const BookingDetails = ({
 
         <div className='h-px bg-slate-100' />
 
-        {/* Timestamps */}
+        {/* Appointment time */}
         <div>
-          <p className='text-sm text-slate-500  '>Weekly availability</p>
-          {doctor.timeSlots &&
-            doctor.timeSlots.map((timeSlot, index) => (
-              <InfoRow
-                key={`${timeSlot.day}-${index}`}
-                icon={<Calendar size={14} />}
-                value={formatTime({
-                  time: timeSlot.startingTime.toString(),
-                })}
-                value2={formatTime({ time: timeSlot.endingTime.toString() })}
-                day={timeSlot.day}
-              />
-            ))}
+          <SectionLabel>Appointment</SectionLabel>
+          {appointment.appointmentStart && !appointment.needsReschedule ? (
+            <div className='mb-3 flex items-center gap-3'>
+              <span className='grid h-10 w-10 place-items-center rounded-lg bg-primaryColor/10 text-primaryColor'>
+                <Calendar size={18} />
+              </span>
+              <div>
+                <p className={`font-semibold ${status === 'cancelled' ? 'text-slate-400 line-through' : 'text-headingColor'}`}>
+                  {longDay(appointment.appointmentStart)}
+                </p>
+                <p className='text-sm text-slate-500'>
+                  {clock(appointment.appointmentStart)}
+                  {appointment.appointmentEnd ? ` – ${clock(appointment.appointmentEnd)}` : ''} · {zoneLabel(browserTimeZone(), new Date(appointment.appointmentStart))}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className='mb-3 text-sm text-amber-700'>No time chosen yet.</p>
+          )}
+          {status === 'cancelled' && appointment.cancelReason && (
+            <p className='mb-3 text-sm text-slate-500'>Reason: {appointment.cancelReason}</p>
+          )}
+          <AppointmentActions appointment={appointment} />
         </div>
 
         <div className='h-px bg-slate-100' />

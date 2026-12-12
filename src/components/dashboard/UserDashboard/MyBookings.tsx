@@ -6,6 +6,7 @@ import { appointments } from '@/types/doctors.ds';
 import BookingCard from './BookingCard';
 import BookingDetails from '../BookingDetails';
 import { appointmentStats, newestFirst } from '../shared/healthUtils';
+import { byAppointmentTime } from '@/utils/appointmentTime';
 import { Card, EmptyState, fieldClass, primaryBtn } from '../shared/ui';
 
 type Filter = 'all' | appointments['status'];
@@ -19,7 +20,7 @@ interface MyBookingsProps {
 const MyBookings = ({ user, selected, onSelect }: MyBookingsProps) => {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<'newest' | 'oldest'>('newest');
+  const [sort, setSort] = useState<'upcoming' | 'newest' | 'oldest'>('upcoming');
 
   const list = useMemo(() => user?.appointments ?? [], [user]);
   const stats = appointmentStats(list);
@@ -31,6 +32,7 @@ const MyBookings = ({ user, selected, onSelect }: MyBookingsProps) => {
         (filter === 'all' || a.status === filter) &&
         (!q || a.doctor?.name?.toLowerCase().includes(q) || a.doctor?.specialization?.toLowerCase().includes(q))
     );
+    if (sort === 'upcoming') return [...filtered].sort(byAppointmentTime);
     const sorted = [...filtered].sort(newestFirst);
     return sort === 'newest' ? sorted : sorted.reverse();
   }, [list, filter, query, sort]);
@@ -108,12 +110,13 @@ const MyBookings = ({ user, selected, onSelect }: MyBookingsProps) => {
             </div>
             <select
               value={sort}
-              onChange={(e) => setSort(e.target.value as 'newest' | 'oldest')}
+              onChange={(e) => setSort(e.target.value as 'upcoming' | 'newest' | 'oldest')}
               aria-label='Sort appointments'
               className={`${fieldClass} !w-auto shrink-0 py-2 pr-8`}
             >
-              <option value='newest'>Newest</option>
-              <option value='oldest'>Oldest</option>
+              <option value='upcoming'>By appointment</option>
+              <option value='newest'>Newest booking</option>
+              <option value='oldest'>Oldest booking</option>
             </select>
           </div>
         </div>

@@ -33,7 +33,8 @@ interface doctor {
     hospital?: string;
     _id: string;
     timeSlots: timeSlot[];
-
+    timezone?: string;
+    slotDuration?: number;
 }
 
 export interface paymentDetailInterface {
@@ -73,7 +74,17 @@ export interface appointments {
     _id: string;
     status: 'approved' | 'pending' | 'cancelled';
     paymentPlatform: string;
-    paymentDetail: paymentDetailInterface
+    paymentDetail: paymentDetailInterface;
+    /** UTC ISO instants of the consultation. Missing on bookings made before scheduling. */
+    appointmentStart?: string;
+    appointmentEnd?: string;
+    doctorTimezone?: string;
+    patientTimezone?: string;
+    needsReschedule?: boolean;
+    rescheduleCount?: number;
+    cancelledBy?: 'patient' | 'doctor' | 'system';
+    cancelReason?: string;
+    reminders?: { dayBeforeAt?: string; hourBeforeAt?: string };
 
 }
 export interface doctorsInterface {
@@ -98,6 +109,10 @@ export interface doctorsInterface {
     qualifications: qualifications[];
     experiences: experiences[];
     timeSlots: timeSlot[];
+    /** IANA zone the weekly hours are in. */
+    timezone?: string;
+    /** Appointment length in minutes. */
+    slotDuration?: number;
     reviews: ReviewInterface[];
     verified?: boolean;
     createdAt?: string;
