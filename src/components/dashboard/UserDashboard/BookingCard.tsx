@@ -1,9 +1,10 @@
+import { RefundPill } from '@/components/Refunds/RefundStatus';
 import { Calendar, ShieldCheck, CheckCircle, ArrowRight, Clock, AlertCircle } from 'lucide-react';
 import AppointmentActions from '@/components/Scheduling/AppointmentActions';
 import { appointmentPhase, clock, relativeTime, shortDay } from '@/utils/appointmentTime';
 import { appointments } from '@/types/doctors.ds';
 import { formatDate } from '@/utils/formatDate';
-import { useAmount } from '@/Hook/useAmount';
+import { usePaidPrice } from '@/Hook/usePaidPrice';
 import { formatCurrency } from '@/utils/formartCurrency';
 import { statusLabel } from '../shared/status';
 
@@ -67,17 +68,15 @@ export default function BookingCard({
   onViewDetails,
   setBookingDetails,
 }: BookingCardProps) {
-  const { doctor, isPaid, paymentDetail, createdAt, status } = appointment;
+  const { doctor, isPaid, createdAt, status } = appointment;
 
   const handleBookingDetails = () => {
     onViewDetails('details');
     setBookingDetails(appointment);
   };
 
-  // useAmount converts a USD amount into the viewer's currency, so give it the
-  // USD base price (amountPaid is already in the payer's currency, and Stripe
-  // bookings made before this change have no paymentDetail at all).
-  const { price } = useAmount(paymentDetail?.baseAmount ?? Number(appointment.ticketPrice));
+  // What the patient paid, in the currency they paid in.
+  const paid = usePaidPrice(appointment);
   const phase = appointmentPhase(appointment);
   const start = appointment.appointmentStart;
 
@@ -150,7 +149,7 @@ export default function BookingCard({
             Fee
           </p>
           <p className='text-xl font-semibold text-slate-900'>
-            {formatCurrency(price, paymentDetail?.customerCurrency ?? 'USD')}
+            {formatCurrency(paid.amount, paid.currency)}
           </p>
         </div>
         <div className='text-right'>
@@ -163,6 +162,11 @@ export default function BookingCard({
           </div>
         </div>
       </div>
+      {phase === 'cancelled' && appointment.refund && (
+        <div className='mb-4 -mt-1'>
+          <RefundPill refund={appointment.refund} />
+        </div>
+      )}
 
       <div className='mb-3'>
         <AppointmentActions appointment={appointment} />

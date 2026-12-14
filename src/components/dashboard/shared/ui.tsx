@@ -18,8 +18,8 @@ export const CardHeader = ({
   action?: ReactNode;
   icon?: ReactNode;
 }) => (
-  <div className='flex items-start justify-between gap-3 px-5 pt-5 pb-4 sm:px-6'>
-    <div className='flex items-start gap-3 min-w-0'>
+  <div className='flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-4 sm:px-6'>
+    <div className='flex min-w-0 flex-1 basis-56 items-start gap-3'>
       {icon && (
         <span className='mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primaryColor/10 text-primaryColor'>
           {icon}

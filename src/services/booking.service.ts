@@ -1,7 +1,8 @@
 import { api } from "@/library/api/axios";
 
-export const stripeBookingHandler = async ({ doctorId, start, timezone }: { doctorId: string; start: string; timezone: string }) => {
-    const { data } = await api.post(`/bookings/checkout-session/${doctorId}`, { start, timezone });
+/** `policyVersion`: the cancellation policy the patient agreed to. The server works out the price. */
+export const stripeBookingHandler = async ({ doctorId, start, timezone, policyVersion }: { doctorId: string; start: string; timezone: string; policyVersion: string }) => {
+    const { data } = await api.post(`/bookings/checkout-session/${doctorId}`, { start, timezone, policyVersion });
     return data;
 };
 
@@ -22,7 +23,7 @@ export const getBookingByTransactionFlutterwave = async (transactionId: string, 
 
 };
 
-export const flutterwaveBookingHandler = async ({ amount, name, email, doctorId, start, timezone }: { doctorId: string; amount: number, name: string, email: string, start: string, timezone: string }) => {
-    const { data } = await api.post(`/bookings/flutterwave/${doctorId}`, { amount, email, name, start, timezone });
+export const flutterwaveBookingHandler = async ({ doctorId, start, timezone, policyVersion }: { doctorId: string; start: string; timezone: string; policyVersion: string }) => {
+    const { data } = await api.post(`/bookings/flutterwave/${doctorId}`, { start, timezone, policyVersion });
     return data.data;
 };

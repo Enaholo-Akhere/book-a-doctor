@@ -29,6 +29,7 @@ export const quickLink01: QuickLinkInterface[] = [
 export const quickLinks03: QuickLinkInterface[] = [
   { path: '/', display: 'Donate' },
   { path: '/contact', display: 'Contact Us' },
+  { path: '/cancellation-policy', display: 'Cancellation Policy' },
 ];
 
 export const quickLinks02: QuickLinkInterface[] = [

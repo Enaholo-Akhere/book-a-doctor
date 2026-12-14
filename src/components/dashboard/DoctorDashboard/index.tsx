@@ -19,6 +19,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import Error from '@/components/Error';
+import PolicyAckBanner from '@/components/Refunds/PolicyAckBanner';
 import Loading from '@/components/Loader';
 import { useProfileMeDoctor } from '@/Hook/useDoctors';
 import { useAuthStore } from '@/store/authStore';
@@ -240,6 +241,8 @@ const DoctorDashboard = () => {
                 </button>
               ))}
             </nav>
+
+            <PolicyAckBanner acknowledgedVersion={doctor.policyAcknowledgedVersion} onDone={() => refetch()} />
 
             {tab !== 'overview' && (
               <header className='mb-6'>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
+import { useCancellationPolicy } from '@/Hook/useRefunds';
 import { useRouter } from 'next/navigation';
 import { AxiosError } from 'axios';
 import signupImgAsset from '@/assets/images/signup.gif';
@@ -36,6 +37,8 @@ const SignupComp = () => {
   });
 
   const passwordValue = watch('password');
+  const roleValue = watch('role');
+  const { data: policy } = useCancellationPolicy();
 
   const submitHandler = (data: registrationType) => {
     if (!data.photo || data.photo.length === 0) {
@@ -193,6 +196,16 @@ const SignupComp = () => {
                   </select>
                 </label>
               </div>
+
+              {roleValue === 'doctor' && (
+                <p className='mb-3 rounded-lg bg-primary-50 px-3 py-2.5 text-[13px] leading-5 text-primary-900'>
+                  Doctors keep {policy?.doctors.doctorSharePercent ?? 70}% of each consultation after payment processing fees, paid monthly. Read our{' '}
+                  <Link href='/cancellation-policy?for=doctors' target='_blank' className='font-semibold underline underline-offset-2'>
+                    cancellation and payout policy
+                  </Link>
+                  .
+                </p>
+              )}
 
               {/* Upload */}
               <div className='mb-3 flex items-center gap-3'>

@@ -33,6 +33,8 @@ export interface EarningsSummary {
   onStatementCents: number;
   paidCents: number;
   lifetimeGrossCents: number;
+  /** Payment processors' fees, taken off before the split. */
+  lifetimeProcessorFeeCents: number;
   lifetimeCommissionCents: number;
   consultations: number;
   lastPayout: { amountCents: number; paidAt: string; period: string } | null;
@@ -44,6 +46,7 @@ export interface Earning {
   _id: string;
   type: 'booking' | 'adjustment';
   grossCents: number;
+  processorFeeCents?: number;
   commissionRate: number;
   commissionCents: number;
   amountCents: number;
@@ -52,7 +55,7 @@ export interface Earning {
   appointmentStart: string | null;
   note?: string;
   createdAt: string;
-  booking?: { _id: string; appointmentStart?: string; status?: string; user?: { _id: string; name: string; photo?: { imageUrl?: string } } } | null;
+  booking?: { _id: string; appointmentStart?: string; status?: string; cancelledBy?: string; refund?: { status: string; percent: number }; user?: { _id: string; name: string; photo?: { imageUrl?: string } } } | null;
   payout?: { _id: string; period: string; status: 'due' | 'paid'; paidAt?: string } | null;
 }
 
@@ -69,6 +72,7 @@ export interface Payout {
   cutoff: string;
   amountCents: number;
   grossCents: number;
+  processorFeeCents?: number;
   commissionCents: number;
   earningCount: number;
   status: 'due' | 'paid';
@@ -96,6 +100,7 @@ export interface AdminPayoutSummary {
   currentPeriod: string;
   currentCutoff: string;
   grossCents: number;
+  processorFeeCents?: number;
   commissionCents: number;
   owedPendingCents: number;
   owedOnStatementCents: number;
@@ -109,6 +114,27 @@ export interface AdminPayoutSummary {
 type Envelope<T> = { status: boolean; data: T };
 
 // ── Doctor ──
+export type EarningsRange = 'this_month' | 'last_month' | '3m' | '6m' | '12m' | 'all';
+
+export interface EarningsForRange {
+  range: EarningsRange;
+  from: string | null;
+  to: string;
+  earnedCents: number;
+  grossCents: number;
+  processorFeeCents: number;
+  commissionCents: number;
+  consultations: number;
+  paidCents: number;
+  outstandingCents: number;
+  months: { period: string; earnedCents: number; consultations: number }[];
+}
+
+export const getEarningsRange = async (range: EarningsRange) =>
+  (await api.get<Envelope<EarningsForRange>>('/doctors/me/earnings/range', { params: { range } })).data.data;
+
+export const acknowledgePolicy = async (version: string) => (await api.put<Envelope<{ version: string }>>('/doctors/me/policy-ack', { version })).data.data;
+
 export const getEarningsSummary = async () => (await api.get<Envelope<EarningsSummary>>('/doctors/me/earnings/summary')).data.data;
 export const getEarnings = async (page = 1) => (await api.get<Envelope<EarningsPage>>('/doctors/me/earnings', { params: { page } })).data.data;
 export const getMyPayouts = async () => (await api.get<Envelope<Payout[]>>('/doctors/me/payouts')).data.data;
@@ -135,6 +161,19 @@ export const downloadPayoutsCsv = async (period: string) => {
   const a = document.createElement('a');
   a.href = url;
   a.download = `careconnect-payouts-${period}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+/** The doctor's earnings for a period, as a CSV file download. */
+export const downloadEarningsCsv = async (range: EarningsRange) => {
+  const res = await api.get('/doctors/me/earnings/export.csv', { params: { range }, responseType: 'blob' });
+  const url = URL.createObjectURL(res.data as Blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `careconnect-earnings-${range}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();

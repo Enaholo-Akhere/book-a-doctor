@@ -32,6 +32,7 @@ import { AnimatedShinyText } from '@/components/ui/magic/AnimatedShinyText';
 import { useEarnings, useEarningsSummary, useMyPayoutAccount, useMyPayouts, useSavePayoutAccount } from '@/Hook/usePayouts';
 import { Earning, EarningsSummary, monthLabel, ordinal, PayoutAccount, payoutDateLabel, usd } from '@/services/payout.service';
 import { handleAxiosError } from '@/utils/axiosError';
+import AccruedEarnings from './AccruedEarnings';
 import { COUNTRY_CODES, countryName, currencies, currencyFor } from './payoutCountries';
 
 const DAY = 86_400_000;
@@ -74,7 +75,7 @@ const NextPayoutHero = ({ s }: { s: EarningsSummary }) => {
   const pct = Math.round(s.commissionRate * 100);
   const days = daysUntil(s.nextPayoutDate);
   const { total, elapsed } = cycleProgress(s.nextPayoutDate);
-  const earned = s.lifetimeGrossCents - s.lifetimeCommissionCents;
+  const earned = s.lifetimeGrossCents - (s.lifetimeProcessorFeeCents ?? 0) - s.lifetimeCommissionCents;
 
   return (
     <BlurFade>
@@ -92,11 +93,12 @@ const NextPayoutHero = ({ s }: { s: EarningsSummary }) => {
               <NumberTicker value={s.nextPayoutCents / 100} decimalPlaces={2} prefix='$' />
             </p>
             <p className='mt-3 max-w-md text-sm leading-6 text-white/75'>
-              From consultations that end before {payoutDateLabel(s.nextPayoutDate)}, after a {s.holdHours}-hour check. You keep {100 - pct}% of every fee.
+              From consultations that end before {payoutDateLabel(s.nextPayoutDate)}, after a {s.holdHours}-hour check. You keep {100 - pct}% of every fee, after the payment processor’s charge.
             </p>
-            <dl className='mt-6 grid max-w-lg grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.06] backdrop-blur'>
+            <dl className='mt-6 grid max-w-xl grid-cols-2 rounded-2xl border border-white/10 bg-white/[0.06] backdrop-blur 2xl:grid-cols-4 [&>div]:border-white/10 [&>div:nth-child(odd)]:border-r [&>div:nth-child(-n+2)]:border-b 2xl:[&>div]:border-b-0 2xl:[&>div]:border-r 2xl:[&>div:last-child]:border-r-0'>
               {[
                 { k: 'Fees', v: usd(s.lifetimeGrossCents) },
+                { k: 'Processing', v: `−${usd(s.lifetimeProcessorFeeCents ?? 0)}` },
                 { k: 'Commission', v: `−${usd(s.lifetimeCommissionCents)}` },
                 { k: 'You earned', v: usd(earned), strong: true },
               ].map((x) => (
@@ -443,18 +445,19 @@ const History = ({ s }: { s: EarningsSummary }) => {
 
   return (
     <Card className='overflow-hidden'>
-      <CardHeader icon={<Receipt size={18} />} title='Earnings history' description={`Each paid consultation, less CareConnect’s ${pct}%.`} />
+      <CardHeader icon={<Receipt size={18} />} title='Earnings history' description={`Each paid consultation: your price, less the payment processor’s charge and CareConnect’s ${pct}%.`} />
       {!list?.items.length ? (
         <EmptyState icon={<Receipt size={20} />} title='No earnings yet' description='When a patient pays for a consultation with you, it appears here.' />
       ) : (
         <>
           <div className='overflow-x-auto'>
-            <table className='w-full min-w-[640px] text-sm'>
+            <table className='w-full min-w-[720px] text-sm'>
               <thead>
                 <tr className='whitespace-nowrap border-y border-slate-100 bg-slate-50/60 text-left text-xs font-medium uppercase tracking-wide text-slate-500'>
                   <th className='px-5 py-2.5 sm:px-6'>Patient</th>
                   <th className='px-3 py-2.5'>Consultation</th>
                   <th className='px-3 py-2.5 text-right'>Fee</th>
+                  <th className='px-3 py-2.5 text-right'>Processing</th>
                   <th className='px-3 py-2.5 text-right'>You earn</th>
                   <th className='px-5 py-2.5 sm:px-6'>Status</th>
                 </tr>
@@ -478,12 +481,21 @@ const History = ({ s }: { s: EarningsSummary }) => {
                           ) : (
                             <span className='flex items-center gap-2.5'>
                               <Avatar src={patient?.photo?.imageUrl} name={patient?.name ?? 'Patient'} size={30} />
-                              <span className='truncate font-medium text-headingColor'>{patient?.name ?? 'Patient'}</span>
+                              <span className='min-w-0'>
+                                <span className='block truncate font-medium text-headingColor'>{patient?.name ?? 'Patient'}</span>
+                                {e.booking?.status === 'cancelled' && (
+                                  <span className='block text-[11px] text-slate-500'>
+                                    {e.booking.cancelledBy === 'doctor' ? 'You cancelled' : 'Patient cancelled'}
+                                    {e.booking.refund ? ` · ${e.booking.refund.percent}% refunded` : ''}
+                                  </span>
+                                )}
+                              </span>
                             </span>
                           )}
                         </td>
                         <td className='px-3 py-3 text-slate-600'>{e.appointmentStart ? shortDateTime(e.appointmentStart) : '—'}</td>
                         <td className='px-3 py-3 text-right tabular-nums text-slate-500'>{usd(e.grossCents)}</td>
+                        <td className='px-3 py-3 text-right tabular-nums text-slate-400'>{e.processorFeeCents ? usd(-e.processorFeeCents) : '—'}</td>
                         <td
                           className={`px-3 py-3 text-right font-semibold tabular-nums ${e.status === 'void' ? 'text-slate-400 line-through' : e.amountCents < 0 ? 'text-red-600' : 'text-headingColor'}`}
                         >
@@ -566,6 +578,9 @@ const Earnings = () => {
       </AnimatePresence>
 
       <NextPayoutHero s={s} />
+      <BlurFade inView>
+        <AccruedEarnings />
+      </BlurFade>
       <MoneyJourney s={s} />
 
       <div className='grid gap-6 xl:grid-cols-2'>

@@ -3,7 +3,13 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { CalendarClock, CalendarPlus, CalendarX, ChevronDown, Download } from 'lucide-react';
-import { appointments } from '@/types/doctors.ds';
+import Link from 'next/link';
+import type { AppointmentRefund, appointments } from '@/types/doctors.ds';
+import { useBookingPolicy, useCancellationPolicy } from '@/Hook/useRefunds';
+import { money } from '@/services/refund.service';
+import { CircularProgress } from '../ui/magic/CircularProgress';
+import { RefundWindow } from '../Refunds/RefundWindow';
+import { RefundJourney } from '../Refunds/RefundJourney';
 import Dialog from './Dialog';
 import SlotPicker from './SlotPicker';
 import { useCancelAppointment, useChangePolicy, useReschedule } from '@/Hook/useSchedule';
@@ -58,7 +64,7 @@ const AppointmentActions = ({ appointment, layout = 'row' }: { appointment: appo
           type='button'
           onClick={() => setMode('reschedule')}
           disabled={!canReschedule}
-          title={!canReschedule ? `Changes are possible up to ${CHANGE_CUTOFF_HOURS} hours before` : undefined}
+          title={!canReschedule ? `Appointments can be moved up to ${CHANGE_CUTOFF_HOURS} hours before` : undefined}
           className={`${btn} border border-slate-200 bg-white text-slate-700 hover:border-primaryColor/50 hover:text-primaryColor`}
         >
           <CalendarClock size={15} /> Reschedule
@@ -170,28 +176,67 @@ const RescheduleDialog = ({ appointment, open, onClose }: { appointment: appoint
 
 const REASONS = ['I feel better', "The time doesn't work for me", "I'm seeing another doctor", 'Other'];
 
+/**
+ * Cancel, with the exact refund (worked out by the server) shown before the
+ * patient confirms: the amount, where they are in the refund window, and,
+ * once cancelled, the refund travelling back to their card.
+ */
 const CancelDialog = ({ appointment, open, onClose }: { appointment: appointments; open: boolean; onClose: () => void }) => {
   const [reason, setReason] = useState('');
   const [other, setOther] = useState('');
-  const { mutate, isPending } = useCancelAppointment(appointment.doctor?._id);
+  const [result, setResult] = useState<AppointmentRefund | null>(null);
+  const { mutate, isPending, refresh } = useCancelAppointment(appointment.doctor?._id);
+  const { data: policy, isLoading } = useBookingPolicy(appointment._id, open && !result);
+  const { data: rules } = useCancellationPolicy();
+  const quote = policy?.refund;
+  const blocked = policy && !policy.canCancel;
+
+  const close = () => {
+    if (result) refresh();
+    onClose();
+    setTimeout(() => {
+      setResult(null);
+      setReason('');
+      setOther('');
+    }, 250);
+  };
 
   const submit = () => {
     mutate(
       { bookingId: appointment._id, reason: reason === 'Other' ? other : reason },
       {
-        onSuccess: () => {
-          toast.success('Appointment cancelled');
-          onClose();
+        onSuccess: (res) => {
+          if (res.refund) setResult(res.refund);
+          else {
+            toast.success('Appointment cancelled');
+            refresh();
+            close();
+          }
         },
         onError: (e) => toast.error(handleAxiosError(e)),
       }
     );
   };
 
+  if (result) {
+    return (
+      <Dialog open={open} onClose={close} title='Appointment cancelled' description={`Your appointment with Dr. ${appointment.doctor?.name} is cancelled and the time has been released.`}>
+        <RefundJourney refund={result} provider={appointment.paymentPlatform} />
+        <div className='mt-5 flex justify-end'>
+          <button type='button' onClick={close} className={`${btn} bg-primaryColor px-5 text-white hover:bg-primaryColor2`}>
+            Done
+          </button>
+        </div>
+      </Dialog>
+    );
+  }
+
+  const tone = quote?.tier === 'full' ? 'text-primaryColor' : quote?.tier === 'late' ? 'text-amber-600' : 'text-slate-500';
+
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={close}
       title='Cancel appointment?'
       description={
         appointment.appointmentStart && !appointment.needsReschedule
@@ -199,35 +244,80 @@ const CancelDialog = ({ appointment, open, onClose }: { appointment: appointment
           : `With Dr. ${appointment.doctor?.name}.`
       }
     >
-      <fieldset className='space-y-2'>
-        <legend className='mb-2 text-sm font-medium text-headingColor'>Reason (optional)</legend>
-        {REASONS.map((r) => (
-          <label key={r} className='flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primaryColor has-[:checked]:bg-primaryColor/5'>
-            <input type='radio' name='cancel-reason' value={r} checked={reason === r} onChange={() => setReason(r)} className='accent-primaryColor' />
-            {r}
-          </label>
-        ))}
-        {reason === 'Other' && (
-          <textarea
-            value={other}
-            onChange={(e) => setOther(e.target.value)}
-            maxLength={300}
-            rows={2}
-            placeholder='Tell us a little more (optional)'
-            className='w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-primaryColor'
-          />
+      {/* What you'd get back */}
+      <div className='rounded-2xl border border-slate-100 bg-slate-50/60 p-4'>
+        {isLoading || !quote ? (
+          <div className='h-24 animate-pulse rounded-xl bg-slate-100' />
+        ) : (
+          <>
+            <div className='flex items-center gap-4'>
+              <CircularProgress
+                value={quote.percent}
+                label={`${quote.percent}% refund`}
+                primary={quote.tier === 'full' ? '#109b8f' : '#f59e0b'}
+                secondary='#e2e8f0'
+                strokeWidth={9}
+                className='h-16 w-16 shrink-0 text-sm'
+              >
+                <span className='text-sm font-bold text-headingColor'>{quote.percent}%</span>
+              </CircularProgress>
+              <div className='min-w-0'>
+                <p className='text-xs text-slate-500'>You get back</p>
+                <p className={`text-2xl font-bold tabular-nums tracking-tight ${tone}`}>{money(quote.amount, quote.currency)}</p>
+                <p className='text-xs text-slate-500'>of {money(quote.paidAmount, quote.currency)} paid</p>
+              </div>
+            </div>
+            {quote.tier !== 'full' && <p className='mt-3 text-xs text-amber-800'>{quote.message}</p>}
+            {appointment.appointmentStart && !appointment.needsReschedule && rules && (
+              <RefundWindow
+                mode='live'
+                compact
+                start={appointment.appointmentStart}
+                fullRefundUntil={quote.fullRefundUntil}
+                fullRefundHours={rules.fullRefundHours}
+                latePercent={rules.lateRefundPercent}
+              />
+            )}
+          </>
         )}
-      </fieldset>
-      <p className='mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600'>
-        The time will be released for other patients and your doctor will be told. If you paid, our support team will contact you about a
-        refund.
+      </div>
+
+      {blocked ? (
+        <p className='mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800'>{policy.refund?.message || policy.reason}</p>
+      ) : (
+        <fieldset className='mt-4 space-y-2'>
+          <legend className='mb-2 text-sm font-medium text-headingColor'>Reason (optional)</legend>
+          {REASONS.map((r) => (
+            <label key={r} className='flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primaryColor has-[:checked]:bg-primaryColor/5'>
+              <input type='radio' name='cancel-reason' value={r} checked={reason === r} onChange={() => setReason(r)} className='accent-primaryColor' />
+              {r}
+            </label>
+          ))}
+          {reason === 'Other' && (
+            <textarea
+              value={other}
+              onChange={(e) => setOther(e.target.value)}
+              maxLength={300}
+              rows={2}
+              placeholder='Tell us a little more (optional)'
+              className='w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-primaryColor'
+            />
+          )}
+        </fieldset>
+      )}
+
+      <p className='mt-4 text-xs text-slate-500'>
+        Refunds go back to the card or account you paid with, usually within 5–10 business days.{' '}
+        <Link href='/cancellation-policy' target='_blank' className='font-medium text-primaryColor underline-offset-2 hover:underline'>
+          Cancellation policy
+        </Link>
       </p>
-      <div className='mt-5 flex justify-end gap-2'>
-        <button type='button' onClick={onClose} className={`${btn} text-slate-600 hover:bg-slate-100`}>
+      <div className='mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
+        <button type='button' onClick={close} className={`${btn} text-slate-600 hover:bg-slate-100`}>
           Keep appointment
         </button>
-        <button type='button' disabled={isPending} onClick={submit} className={`${btn} bg-red-600 text-white hover:bg-red-700`}>
-          {isPending ? 'Cancelling…' : 'Cancel appointment'}
+        <button type='button' disabled={isPending || !quote || Boolean(blocked)} onClick={submit} className={`${btn} bg-red-600 text-white hover:bg-red-700`}>
+          {isPending ? 'Cancelling…' : quote && quote.percent > 0 ? `Cancel and refund ${money(quote.amount, quote.currency)}` : 'Cancel appointment'}
         </button>
       </div>
     </Dialog>

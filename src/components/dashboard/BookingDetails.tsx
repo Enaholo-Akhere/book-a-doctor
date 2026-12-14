@@ -1,3 +1,4 @@
+import { RefundJourney } from '@/components/Refunds/RefundJourney';
 import {
   ArrowLeft,
   Calendar,
@@ -9,7 +10,7 @@ import { appointments } from '@/types/doctors.ds';
 import AppointmentActions from '@/components/Scheduling/AppointmentActions';
 import { browserTimeZone } from '@/services/schedule.service';
 import { clock, longDay, zoneLabel } from '@/utils/appointmentTime';
-import { useAmount } from '@/Hook/useAmount';
+import { usePaidPrice } from '@/Hook/usePaidPrice';
 import { formatCurrency } from '@/utils/formartCurrency';
 
 interface BookingDetailsProps {
@@ -101,13 +102,11 @@ const BookingDetails = ({
   onBack,
   tabState,
 }: BookingDetailsProps) => {
-  const { _id, doctor, user, isPaid, status, paymentPlatform, paymentDetail } =
+  const { _id, doctor, user, isPaid, status, paymentPlatform } =
     appointment;
 
-  // useAmount converts a USD amount into the viewer's currency, so give it the
-  // USD base price (amountPaid is already in the payer's currency, and Stripe
-  // bookings made before this change have no paymentDetail at all).
-  const { price } = useAmount(paymentDetail?.baseAmount ?? Number(appointment.ticketPrice));
+  // What the patient paid, in the currency they paid in.
+  const paid = usePaidPrice(appointment);
 
   return (
     <div className='w-full mx-auto px-5'>
@@ -215,6 +214,11 @@ const BookingDetails = ({
           {status === 'cancelled' && appointment.cancelReason && (
             <p className='mb-3 text-sm text-slate-500'>Reason: {appointment.cancelReason}</p>
           )}
+          {status === 'cancelled' && appointment.refund && appointment.refund.percent > 0 && (
+            <div className='mb-3'>
+              <RefundJourney refund={appointment.refund} provider={appointment.paymentPlatform} />
+            </div>
+          )}
           <AppointmentActions appointment={appointment} />
         </div>
 
@@ -227,7 +231,7 @@ const BookingDetails = ({
               Ticket price
             </p>
             <p className='text-2xl font-semibold text-slate-900'>
-              {formatCurrency(price, paymentDetail?.customerCurrency ?? 'USD')}
+              {formatCurrency(paid.amount, paid.currency)}
             </p>
           </div>
           <div className='text-right'>

@@ -29,7 +29,7 @@ const DoctorDetails = ({ initialDoctor }: { initialDoctor?: DoctorResponse }) =>
         {isLoading && <Loading />}
         {isError && <Error errorMessage={handleAxiosError(error)} />}
         {!isLoading && !isError && doctorData && (
-          <div className='grid md:grid-cols-3 gap-[50px] '>
+          <div className='grid grid-cols-1 gap-[50px] md:grid-cols-3'>
             <div className='md:col-span-2'>
               <div className='flex items-center gap-5'>
                 <figure className='max-w-[200px] max-h-[200px] '>

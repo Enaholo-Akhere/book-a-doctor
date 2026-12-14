@@ -5,7 +5,9 @@ import {
   getAdminPayouts,
   getAdminPayoutSummary,
   getEarnings,
+  getEarningsRange,
   getEarningsSummary,
+  type EarningsRange,
   getMyPayoutAccount,
   getMyPayouts,
   markPayoutPaid,
@@ -22,6 +24,9 @@ const KEY = {
 };
 
 // ── Doctor ──
+export const useEarningsRange = (range: EarningsRange) =>
+  useQuery({ queryKey: ['payouts', 'range', range], queryFn: () => getEarningsRange(range), staleTime: 30_000, placeholderData: (prev) => prev });
+
 export const useEarningsSummary = () => useQuery({ queryKey: KEY.summary, queryFn: getEarningsSummary, staleTime: 30_000, refetchOnWindowFocus: true });
 export const useEarnings = (page: number) => useQuery({ queryKey: KEY.earnings(page), queryFn: () => getEarnings(page), staleTime: 30_000, placeholderData: (prev) => prev });
 export const useMyPayouts = () => useQuery({ queryKey: KEY.payouts, queryFn: getMyPayouts, staleTime: 60_000 });

@@ -44,7 +44,8 @@ const MoneyFlow = ({ s }: { s: AdminPayoutSummary }) => {
   const reduce = useReducedMotion();
   const pct = Math.round(s.commissionRate * 100);
   const parts = [
-    { key: 'commission', label: `CareConnect (${pct}%)`, cents: s.commissionCents, bar: 'bg-primary-800', hint: 'Before processor fees' },
+    { key: 'commission', label: `CareConnect (${pct}%)`, cents: s.commissionCents, bar: 'bg-primary-800', hint: 'After processor fees' },
+    { key: 'processing', label: 'Payment processing', cents: s.processorFeeCents ?? 0, bar: 'bg-slate-400', hint: 'Stripe and Flutterwave' },
     { key: 'paid', label: 'Paid to doctors', cents: s.paidCents, bar: 'bg-emerald-400', hint: 'All time' },
     { key: 'due', label: 'To pay now', cents: s.owedOnStatementCents, bar: 'bg-amber-400', hint: 'On statements' },
     { key: 'later', label: 'Owed later', cents: s.owedPendingCents, bar: 'bg-primary-200', hint: 'Not due yet' },
@@ -59,7 +60,7 @@ const MoneyFlow = ({ s }: { s: AdminPayoutSummary }) => {
           <p className='mt-1 text-[34px] font-semibold leading-tight tracking-tight text-headingColor sm:text-[40px]'>
             <NumberTicker value={s.grossCents / 100} decimalPlaces={2} prefix='$' />
           </p>
-          <p className='text-xs text-slate-400'>Consultation fees, excluding cancellations</p>
+          <p className='text-xs text-slate-400'>Doctors’ prices, less refunds. Cancellation fees are on the Refunds page.</p>
 
           <div className='mt-5 flex h-3 w-full overflow-hidden rounded-full bg-slate-100' role='img' aria-label='How collected fees are split'>
             {parts.map((p, i) => (
@@ -73,7 +74,7 @@ const MoneyFlow = ({ s }: { s: AdminPayoutSummary }) => {
             ))}
           </div>
 
-          <dl className='mt-5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4'>
+          <dl className='mt-5 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 2xl:grid-cols-5'>
             {parts.map((p, i) => (
               <div key={p.key}>
                 <dt className='flex items-center gap-2 text-xs font-medium text-slate-500'>
@@ -253,7 +254,7 @@ const PayoutDialog = ({ id, onClose }: { id: string; onClose: () => void }) => {
                   <NumberTicker value={p.amountCents / 100} decimalPlaces={2} prefix='$' />
                 </p>
                 <p className='mt-1 text-xs text-slate-500'>
-                  {p.earningCount} consultation{p.earningCount === 1 ? '' : 's'} · fees {usd(p.grossCents)} · commission {usd(p.commissionCents)}
+                  {p.earningCount} consultation{p.earningCount === 1 ? '' : 's'} · fees {usd(p.grossCents)}{p.processorFeeCents ? ` · processing ${usd(p.processorFeeCents)}` : ''} · commission {usd(p.commissionCents)}
                 </p>
                 {p.status === 'paid' && (
                   <p className='mt-2 text-sm text-emerald-700'>

@@ -102,7 +102,8 @@ export const canChange = (a: appointments, now = Date.now()) => {
   return {
     phase,
     canReschedule: phase === 'unscheduled' || (phase === 'upcoming' && (a.rescheduleCount ?? 0) < MAX_RESCHEDULES),
-    canCancel: phase === 'unscheduled' || phase === 'upcoming',
+    // Cancelling is possible until it starts; the refund depends on how close it is.
+    canCancel: phase === 'unscheduled' || phase === 'upcoming' || phase === 'soon',
   };
 };
 

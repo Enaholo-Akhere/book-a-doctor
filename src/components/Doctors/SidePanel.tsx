@@ -19,6 +19,8 @@ import { browserTimeZone, type Slot } from '@/services/schedule.service';
 import { queryClient } from '@/library/provider/reactQuery';
 import { AVAILABILITY_KEY } from '@/Hook/useSchedule';
 import { clock, longDay, zoneLabel } from '@/utils/appointmentTime';
+import { POLICY_KEY, useCancellationPolicy } from '@/Hook/useRefunds';
+import CheckoutPolicy from '../Refunds/CheckoutPolicy';
 
 /** Keeps the chosen time across the login redirect. */
 const storageKey = (doctorId: string) => `careconnect:slot:${doctorId}`;
@@ -29,8 +31,11 @@ const SidePanel = ({ data }: { data: doctorsInterface }) => {
   const geolocation = useAuthStore((state) => state.geolocation);
   const user = useAuthStore((state) => state.user);
   const redirectToLogin = useRedirectToLogin();
+  // The final price from the server, in the visitor's currency.
   const { price, isLoading } = useAmount(data.ticketPrice);
   const [slot, setSlotState] = useState<Slot | null>(null);
+  const [agreed, setAgreed] = useState(false);
+  const { data: policy } = useCancellationPolicy();
 
   const isPending = sIsPending || fIsPending;
   const isDoctorViewer = user?.role === 'doctor' || user?.role === 'admin';
@@ -60,8 +65,15 @@ const SidePanel = ({ data }: { data: doctorsInterface }) => {
   const onBookingError = (error: unknown) => {
     // 409: someone else took the time while this patient was deciding.
     if (isAxiosError(error) && error.response?.status === 409) {
-      setSlot(null);
-      queryClient.invalidateQueries({ queryKey: [AVAILABILITY_KEY, data._id] });
+      const msg = String(error.response?.data?.message ?? '');
+      if (/policy/i.test(msg)) {
+        // The cancellation policy changed since the page loaded: show the new one and ask again.
+        setAgreed(false);
+        queryClient.invalidateQueries({ queryKey: [POLICY_KEY] });
+      } else {
+        setSlot(null);
+        queryClient.invalidateQueries({ queryKey: [AVAILABILITY_KEY, data._id] });
+      }
     }
     toast.error(handleAxiosError(error));
   };
@@ -79,15 +91,15 @@ const SidePanel = ({ data }: { data: doctorsInterface }) => {
   const book = () => {
     if (!slot) return toast.error('Please choose a time first');
     if (!user) return redirectToLogin();
+    if (!policy) return toast.error('Loading the cancellation policy, please try again');
+    if (!agreed) return toast.error('Please agree to the cancellation policy to continue');
     const timezone = browserTimeZone();
+    // The server works out and charges the price; the browser never sends an amount.
+    const body = { doctorId: data._id, start: slot.start, timezone, policyVersion: policy.version };
     if (geolocation?.provider === 'stp') {
-      mutate({ doctorId: data._id, start: slot.start, timezone }, { onSuccess: (res) => goTo(res?.url), onError: onBookingError });
+      mutate(body, { onSuccess: (res) => goTo(res?.url), onError: onBookingError });
     } else {
-      fMutate(
-        // The payer is the logged-in patient, not the doctor.
-        { email: user.email, amount: price, name: user.name, doctorId: data._id, start: slot.start, timezone },
-        { onSuccess: (resp) => goTo(resp?.data?.link), onError: onBookingError }
-      );
+      fMutate(body, { onSuccess: (resp) => goTo(resp?.data?.link), onError: onBookingError });
     }
   };
 
@@ -138,15 +150,23 @@ const SidePanel = ({ data }: { data: doctorsInterface }) => {
             )}
           </AnimatePresence>
 
+          {slot && policy && !isDoctorViewer && (
+            <CheckoutPolicy policy={policy} slotStart={slot.start} agreed={agreed} onAgree={setAgreed} />
+          )}
+
           <Button
             title={isPending ? 'Processing...' : slot ? `Book ${clock(slot.start)} appointment` : 'Choose a time to book'}
             classNameProps='btn mt-5 w-full rounded-md px-2 py-4'
             onClick={book}
-            bgColor={isPending || !slot || isDoctorViewer ? 'bg-slate-400' : 'bg-primaryColor'}
-            disabled={isPending || !slot || isDoctorViewer}
+            bgColor={isPending || !slot || isDoctorViewer || !agreed ? 'bg-slate-400' : 'bg-primaryColor'}
+            disabled={isPending || !slot || isDoctorViewer || !agreed}
           />
           <p className='mt-2 text-center text-[11px] text-slate-400'>
-            {isDoctorViewer ? 'Sign in as a patient to book.' : 'Free rescheduling or cancellation up to 24 hours before.'}
+            {isDoctorViewer
+              ? 'Sign in as a patient to book.'
+              : policy
+                ? `Free to move up to ${policy.rescheduleCutoffHours} hours before. Full refund if you cancel ${policy.fullRefundHours}+ hours before.`
+                : ''}
           </p>
         </div>
       )}

@@ -41,8 +41,15 @@ export const useReschedule = (doctorId?: string) =>
     onSettled: () => refreshAfterChange(doctorId),
   });
 
-export const useCancelAppointment = (doctorId?: string) =>
-  useMutation({
+/**
+ * Cancel a booking. On success the lists are not refreshed straight away:
+ * the dialog shows the refund first and calls `refresh` when it closes
+ * (refreshing at once would unmount the card, and the dialog with it).
+ */
+export const useCancelAppointment = (doctorId?: string) => {
+  const m = useMutation({
     mutationFn: cancelAppointment,
-    onSettled: () => refreshAfterChange(doctorId),
+    onError: () => refreshAfterChange(doctorId),
   });
+  return { ...m, refresh: () => refreshAfterChange(doctorId) };
+};

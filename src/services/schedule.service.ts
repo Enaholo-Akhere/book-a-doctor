@@ -1,5 +1,5 @@
 import { api } from '@/library/api/axios';
-import { appointments } from '@/types/doctors.ds';
+import type { AppointmentRefund, appointments } from '@/types/doctors.ds';
 
 export interface Slot {
   start: string;
@@ -48,7 +48,7 @@ export const rescheduleAppointment = async ({ bookingId, start }: { bookingId: s
 
 export const cancelAppointment = async ({ bookingId, reason }: { bookingId: string; reason?: string }) => {
   const { data } = await api.patch(`/bookings/${bookingId}/cancel`, { reason });
-  return data as { message: string; data: appointments };
+  return data as { message: string; data: appointments; refund: AppointmentRefund | null };
 };
 
 /** Downloads the .ics through the authenticated API (a plain link can't send the token). */

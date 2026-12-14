@@ -63,6 +63,15 @@ export interface AppointmentPatient {
     medications?: string[];
 }
 
+export type RefundStatus = 'pending' | 'processing' | 'succeeded' | 'failed' | 'cancelled';
+export interface AppointmentRefund {
+    status: RefundStatus;
+    percent: number;
+    amount?: number;
+    currency?: string;
+    updatedAt?: string;
+}
+
 export interface appointments {
     ticketPrice: string;
     createdAt: string;
@@ -84,7 +93,10 @@ export interface appointments {
     rescheduleCount?: number;
     cancelledBy?: 'patient' | 'doctor' | 'system';
     cancelReason?: string;
+    cancelledAt?: string;
     reminders?: { dayBeforeAt?: string; hourBeforeAt?: string };
+    /** The latest refund (patients also see the amount and currency). */
+    refund?: AppointmentRefund;
 
 }
 export interface doctorsInterface {
@@ -104,7 +116,9 @@ export interface doctorsInterface {
     about: string;
     phone: string;
     email: string;
+    /** Patients receive the final price; a doctor's own profile has their own price. */
     ticketPrice: number;
+    policyAcknowledgedVersion?: string;
     appointments: appointments[];
     qualifications: qualifications[];
     experiences: experiences[];

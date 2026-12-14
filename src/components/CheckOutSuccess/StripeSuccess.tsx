@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrency } from '@/utils/formartCurrency';
 import { useBookingSessionStripe } from '@/Hook/useBooking';
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -147,7 +148,14 @@ const CheckoutSuccess = () => {
   const doctorName = booking?.doctor?.name ?? '—';
   const specialization = booking?.doctor?.specialization ?? '';
   const patientName = booking?.user?.name ?? '—';
-  const amount = booking?.ticketPrice ?? '—';
+  // What was charged, in the currency it was charged in (falls back to the USD price).
+  const detail = booking?.paymentDetail;
+  const amount =
+    detail?.amountPaid && detail.customerCurrency
+      ? formatCurrency(detail.amountPaid, detail.customerCurrency)
+      : booking?.ticketPrice
+        ? formatCurrency(Number(booking.ticketPrice), 'USD')
+        : '—';
   const bookingRef = booking?._id?.toString().slice(-8).toUpperCase() ?? '—';
   const bookedOn = booking?.createdAt
     ? new Date(booking.createdAt).toLocaleDateString('en-GB', {
@@ -307,7 +315,7 @@ const CheckoutSuccess = () => {
                 {isLoading ? (
                   <Skeleton className='w-16 h-4' />
                 ) : (
-                  <span>${amount} USD</span>
+                  <span>{amount}</span>
                 )}
               </div>
               <div className='h-px bg-slate-200 my-2' />
@@ -316,7 +324,7 @@ const CheckoutSuccess = () => {
                 {isLoading ? (
                   <Skeleton className='w-16 h-4' />
                 ) : (
-                  <span className='text-teal-700'>${amount} USD</span>
+                  <span className='text-teal-700'>{amount}</span>
                 )}
               </div>
             </div>
