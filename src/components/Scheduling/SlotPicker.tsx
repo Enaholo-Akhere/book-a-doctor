@@ -2,15 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CalendarX2, ChevronLeft, ChevronRight, Globe, Moon, Sun, Sunrise } from 'lucide-react';
+import { CalendarX2, ChevronDown, ChevronLeft, ChevronRight, Clock, Globe } from 'lucide-react';
 import { MagicCard } from '@/components/ui/magic/MagicCard';
-import { BorderBeam } from '@/components/ui/magic/BorderBeam';
 import { useAvailability } from '@/Hook/useSchedule';
 import type { Slot } from '@/services/schedule.service';
 import { browserTimeZone } from '@/services/schedule.service';
 import { clock, dayPart, DayPart, groupSlotsByDay, longDay, zoneLabel } from '@/utils/appointmentTime';
-
-const PART_ICON: Record<DayPart, typeof Sun> = { Morning: Sunrise, Afternoon: Sun, Evening: Moon };
 
 interface SlotPickerProps {
   doctorId: string;
@@ -22,7 +19,7 @@ interface SlotPickerProps {
 }
 
 /**
- * Date strip + time slots, in the patient's own time zone. Availability
+ * Date strip + a dropdown of that day's times, in the patient's own time zone. Availability
  * comes from the server (doctor's weekly hours minus booked/held times) and
  * refreshes every minute; a chosen slot that disappears is cleared.
  */
@@ -186,39 +183,33 @@ const SlotPicker = ({ doctorId, doctorName, value, onChange, compact = false }: 
               className='space-y-3'
             >
               {day && <p className='text-sm font-semibold text-headingColor'>{longDay(day.date)}</p>}
-              {grouped.map(({ part, slots }) => {
-                const Icon = PART_ICON[part];
-                return (
-                  <div key={part}>
-                    <p className='mb-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500'>
-                      <Icon size={13} aria-hidden /> {part}
-                    </p>
-                    <div role='radiogroup' aria-label={`${part} times`} className={`grid gap-2 ${compact ? 'grid-cols-3' : 'grid-cols-3 sm:grid-cols-4'}`}>
-                      {slots.map((s) => {
-                        const selected = value?.start === s.start;
-                        return (
-                          <motion.button
-                            key={s.start}
-                            type='button'
-                            role='radio'
-                            aria-checked={selected}
-                            onClick={() => onChange(selected ? null : s)}
-                            whileTap={{ scale: 0.96 }}
-                            className={`relative cursor-pointer rounded-lg border px-2 py-2 text-sm font-semibold tabular-nums transition-colors ${
-                              selected
-                                ? 'border-primaryColor bg-primaryColor/10 text-primaryColor'
-                                : 'border-slate-200 bg-white text-headingColor hover:border-primaryColor/60 hover:bg-primaryColor/5'
-                            }`}
-                          >
-                            {clock(s.start)}
-                            {selected && <BorderBeam size={36} duration={3} borderWidth={2} />}
-                          </motion.button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
+              {day && day.slots.length > 0 && (
+                <div className='relative'>
+                  <Clock size={16} className='pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primaryColor' aria-hidden />
+                  <select
+                    aria-label={`Time on ${longDay(day.date)}`}
+                    value={value && day.slots.some((s) => s.start === value.start) ? value.start : ''}
+                    onChange={(e) => onChange(day.slots.find((s) => s.start === e.target.value) ?? null)}
+                    className={`w-full cursor-pointer appearance-none rounded-xl border bg-white py-2.5 pl-9 pr-10 text-sm font-semibold tabular-nums outline-none transition focus-visible:border-primaryColor focus-visible:ring-4 focus-visible:ring-primaryColor/15 ${
+                      value ? 'border-primaryColor text-headingColor' : 'border-slate-200 text-slate-500 hover:border-primaryColor/60'
+                    }`}
+                  >
+                    <option value=''>
+                      Choose a time ({day.slots.length} free)
+                    </option>
+                    {grouped.map(({ part, slots }) => (
+                      <optgroup key={part} label={part}>
+                        {slots.map((s) => (
+                          <option key={s.start} value={s.start}>
+                            {clock(s.start)} – {clock(s.end)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <ChevronDown size={16} className='pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400' aria-hidden />
+                </div>
+              )}
             </motion.div>
           </AnimatePresence>
         </>

@@ -6,6 +6,7 @@ import {
   findRefundableBookings,
   getBookingPolicy,
   getCancellationPolicy,
+  getDoctorPolicy,
   getFundSummary,
   getPricing,
   getRefundSummary,
@@ -21,6 +22,10 @@ export const POLICY_KEY = 'cancellation-policy';
 /** The public cancellation policy (numbers come from the server). */
 export const useCancellationPolicy = () =>
   useQuery({ queryKey: [POLICY_KEY], queryFn: getCancellationPolicy, staleTime: 5 * 60_000 });
+
+/** How doctors are paid: only for signed-in doctors and admins. */
+export const useDoctorPolicy = (enabled = true) =>
+  useQuery({ queryKey: [POLICY_KEY, 'doctors'], queryFn: getDoctorPolicy, enabled, staleTime: 5 * 60_000 });
 
 /** What can still change on a booking, and what cancelling now would refund. */
 export const useBookingPolicy = (bookingId: string | undefined, enabled = true) =>

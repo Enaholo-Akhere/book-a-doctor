@@ -5,7 +5,7 @@ import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, ScrollText } from 'lucide-react';
-import { useCancellationPolicy } from '@/Hook/useRefunds';
+import { useCancellationPolicy, useDoctorPolicy } from '@/Hook/useRefunds';
 import { acknowledgePolicy, ordinal } from '@/services/payout.service';
 import { handleAxiosError } from '@/utils/axiosError';
 import { AnimatedShinyText } from '@/components/ui/magic/AnimatedShinyText';
@@ -16,9 +16,10 @@ import { AnimatedShinyText } from '@/components/ui/magic/AnimatedShinyText';
  */
 export default function PolicyAckBanner({ acknowledgedVersion, onDone }: { acknowledgedVersion?: string; onDone?: () => void }) {
   const { data: policy } = useCancellationPolicy();
+  const { data: doctor } = useDoctorPolicy();
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
-  const show = Boolean(policy) && !done && acknowledgedVersion !== policy?.version;
+  const show = Boolean(policy && doctor) && !done && acknowledgedVersion !== policy?.version;
   const updated = Boolean(acknowledgedVersion);
 
   const ack = async () => {
@@ -48,7 +49,7 @@ export default function PolicyAckBanner({ acknowledgedVersion, onDone }: { ackno
                 <AnimatedShinyText>{updated ? 'Our cancellation policy has changed' : 'How cancellations and payouts work'}</AnimatedShinyText>
               </p>
               <p className='mt-0.5 text-primary-900/80'>
-                Paid on the {ordinal(policy.doctors.payoutDay)} monthly · {policy.doctors.doctorSharePercent}% to you after processing fees · patients refunded in full if you cancel.
+                Paid on the {ordinal(doctor!.payoutDay)} monthly · {doctor!.doctorSharePercent}% to you after processing fees · patients refunded in full if you cancel.
               </p>
             </div>
             <div className='flex items-center gap-2'>

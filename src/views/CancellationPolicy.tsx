@@ -18,8 +18,9 @@ import {
   UserX,
   Wallet,
 } from 'lucide-react';
-import { useCancellationPolicy } from '@/Hook/useRefunds';
-import type { CancellationPolicy as Policy } from '@/services/refund.service';
+import { useCancellationPolicy, useDoctorPolicy } from '@/Hook/useRefunds';
+import type { CancellationPolicy as Policy, DoctorPolicy } from '@/services/refund.service';
+import { useAuthStore } from '@/store/authStore';
 import { ScrollProgress } from '@/components/ui/magic/ScrollProgress';
 import { Highlighter } from '@/components/ui/magic/Highlighter';
 import { AnimatedGridPattern } from '@/components/ui/magic/AnimatedGridPattern';
@@ -37,15 +38,21 @@ const ordinal = (n: number) => {
 };
 
 /**
- * The cancellation policy, for patients and for doctors. Every number comes
- * from the server, so this page can never disagree with what checkout,
- * cancelling and payouts actually do.
+ * The cancellation policy. Everyone sees the patients' version; signed-in
+ * doctors and admins can also switch to how doctors are paid (those numbers
+ * come from a doctor-only endpoint). Every number comes from the server, so
+ * this page can never disagree with what checkout, cancelling and payouts do.
  */
 export default function CancellationPolicy() {
   const { data: policy, isLoading, isError } = useCancellationPolicy();
+  const role = useAuthStore((s) => s.user?.role);
+  const canSeeDoctors = role === 'doctor' || role === 'admin';
+  const { data: doctorPolicy } = useDoctorPolicy(canSeeDoctors);
   const params = useSearchParams();
   const router = useRouter();
-  const [audience, setAudience] = useState<Audience>(params.get('for') === 'doctors' ? 'doctors' : 'patients');
+  const [picked, setAudience] = useState<Audience>(params.get('for') === 'doctors' ? 'doctors' : 'patients');
+  // Patients and visitors only ever get the patients' version, whatever the link says.
+  const audience: Audience = canSeeDoctors && doctorPolicy ? picked : 'patients';
 
   useEffect(() => {
     if (params.get('for') === 'doctors') setAudience('doctors');
@@ -79,10 +86,10 @@ export default function CancellationPolicy() {
                   . After that, until it starts, you get {policy.lateRefundPercent}% back. If your doctor cancels, you always get a full refund.
                 </>
               ) : (
-                'Clear, fair rules for cancelling and rescheduling, for patients and for doctors.'
+                'Clear, fair rules for cancelling and rescheduling.'
               )}
             </p>
-            <AudienceSwitch value={audience} onChange={choose} />
+            {canSeeDoctors && doctorPolicy && <AudienceSwitch value={audience} onChange={choose} />}
           </div>
 
           <BlurFade delay={0.15}>
@@ -116,7 +123,7 @@ export default function CancellationPolicy() {
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.25 }}
             >
-              {audience === 'patients' ? <Patients policy={policy} /> : <Doctors policy={policy} />}
+              {audience === 'doctors' && doctorPolicy ? <Doctors policy={policy} doctor={doctorPolicy} /> : <Patients policy={policy} />}
             </motion.div>
           </AnimatePresence>
         )}
@@ -268,8 +275,7 @@ function Patients({ policy }: { policy: Policy }) {
   );
 }
 
-function Doctors({ policy }: { policy: Policy }) {
-  const d = policy.doctors;
+function Doctors({ policy, doctor: d }: { policy: Policy; doctor: DoctorPolicy }) {
   const h = policy.fullRefundHours;
   return (
     <>

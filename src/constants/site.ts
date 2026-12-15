@@ -5,6 +5,12 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://care-conne
 
 export const SITE_NAME = 'CareConnect';
 
+/** Where patients and doctors can email us (also in every email we send). */
+export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@careconnect.com';
+
+/** What we promise on the Contact page; keep in step with the backend's SUPPORT_REPLY_WITHIN. */
+export const SUPPORT_REPLY_WITHIN = process.env.NEXT_PUBLIC_SUPPORT_REPLY_WITHIN || '1 business day';
+
 export const SITE_DESCRIPTION =
   'Book online consultations with licensed doctors and specialists. Video, voice and secure chat appointments from the comfort of your home.';
 

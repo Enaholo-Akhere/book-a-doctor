@@ -14,11 +14,21 @@ export interface CancellationPolicy {
   maxReschedules: number;
   refundDays: string;
   updatedAt: string;
-  doctors: { payoutDay: number; holdHours: number; doctorSharePercent: number; commissionPercent: number };
 }
 
 export const getCancellationPolicy = async () =>
   (await api.get<Envelope<CancellationPolicy>>('/bookings/cancellation-policy')).data.data;
+
+/** How doctors are paid. Only signed-in doctors and admins can load it. */
+export interface DoctorPolicy {
+  payoutDay: number;
+  holdHours: number;
+  doctorSharePercent: number;
+  commissionPercent: number;
+}
+
+export const getDoctorPolicy = async () =>
+  (await api.get<Envelope<DoctorPolicy>>('/bookings/cancellation-policy/doctors')).data.data;
 
 /** What cancelling a booking right now would refund (worked out by the server). */
 export interface RefundQuote {

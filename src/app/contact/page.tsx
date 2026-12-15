@@ -4,7 +4,7 @@ import Contact from '@/views/Contact';
 export const metadata = pageMetadata({
   title: 'Contact Us',
   description:
-    'Get in touch with the CareConnect team for help with bookings, payments, technical issues or feedback.',
+    'Contact CareConnect support for help with bookings, payments and refunds, your account or technical problems. We usually reply within 1 business day.',
   path: '/contact',
 });
 

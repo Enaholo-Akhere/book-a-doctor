@@ -14,7 +14,6 @@ import Loading from '../Loader';
 import { formatCurrency } from '@/utils/formartCurrency';
 import { useAmount } from '@/Hook/useAmount';
 import SlotPicker from '../Scheduling/SlotPicker';
-import { BorderBeam } from '../ui/magic/BorderBeam';
 import { browserTimeZone, type Slot } from '@/services/schedule.service';
 import { queryClient } from '@/library/provider/reactQuery';
 import { AVAILABILITY_KEY } from '@/Hook/useSchedule';
@@ -130,8 +129,7 @@ const SidePanel = ({ data }: { data: doctorsInterface }) => {
                 exit={{ opacity: 0, height: 0 }}
                 className='overflow-hidden'
               >
-                <div className='relative mt-5 rounded-xl bg-primaryColor/5 p-4'>
-                  <BorderBeam size={70} duration={5} />
+                <div className='mt-5 rounded-xl border border-primaryColor/20 bg-primaryColor/5 p-4'>
                   <p className='text-[11px] font-semibold uppercase tracking-wider text-primaryColor'>Your appointment</p>
                   <p className='mt-1 font-semibold text-headingColor'>{longDay(slot.start)}</p>
                   <p className='text-sm text-slate-600'>
