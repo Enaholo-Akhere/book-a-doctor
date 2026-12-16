@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { Banknote, FileText, Inbox, LayoutDashboard, LogOut, Mail, ShieldCheck, Stethoscope, Undo2, Users } from 'lucide-react';
+import { Banknote, FileText, Inbox, LayoutDashboard, LogOut, Mail, Megaphone, MessageSquareHeart, ShieldCheck, Stethoscope, Undo2, Users } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useLogout } from '@/Hook/auth/userAuth';
 import { handleAxiosError } from '@/utils/axiosError';
@@ -19,6 +19,8 @@ const LINKS = [
   { href: '/admin/refunds', label: 'Refunds', short: 'Refunds', icon: Undo2 },
   { href: '/admin/inbox', label: 'Inbox', short: 'Inbox', icon: Inbox },
   { href: '/admin/messages', label: 'Messages', short: 'Messages', icon: Mail },
+  { href: '/admin/marketing', label: 'Email marketing', short: 'Marketing', icon: Megaphone },
+  { href: '/admin/say-it', label: 'Say It reports', short: 'Say It', icon: MessageSquareHeart },
   { href: '/admin/documents', label: 'Documents', short: 'Docs', icon: FileText },
 ];
 

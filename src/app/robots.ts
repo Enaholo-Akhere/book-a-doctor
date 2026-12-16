@@ -21,6 +21,7 @@ export default function robots(): MetadataRoute.Robots {
         '/payment-success-fl',
         '/verify-email',
         '/reset-password',
+        '/unsubscribe',
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
