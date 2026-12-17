@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useActOnSayItReport, useSayItReports } from '@/Hook/useSayItReports';
+import { useActOnSayItReport, useSayItPayments, useSayItReports } from '@/Hook/useSayItReports';
 import type { ReportAction, SayItReport } from '@/services/sayit.service';
 import { Pager, dateTime, panel, pill } from './marketing/shared';
 
@@ -11,7 +11,8 @@ const place = (r: SayItReport) => [r.sender.location?.city, r.sender.location?.r
 
 /** Conversations recipients reported on Say It: read them, see where the sender wrote from, and act. */
 export default function SayItReports() {
-  const [reviewed, setReviewed] = useState(false);
+  const [tab, setTab] = useState<'open' | 'reviewed' | 'revenue'>('open');
+  const reviewed = tab === 'reviewed';
   const [page, setPage] = useState(1);
   const { data, isLoading, isError } = useSayItReports({ page, reviewed });
 
@@ -26,25 +27,27 @@ export default function SayItReports() {
       </header>
 
       <div className='mb-4 flex gap-2' role='tablist'>
-        {[false, true].map((r) => (
+        {(['open', 'reviewed', 'revenue'] as const).map((t) => (
           <button
-            key={String(r)}
+            key={t}
             type='button'
             role='tab'
-            aria-selected={reviewed === r}
+            aria-selected={tab === t}
             onClick={() => {
-              setReviewed(r);
+              setTab(t);
               setPage(1);
             }}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${reviewed === r ? 'bg-primary-950 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${tab === t ? 'bg-primary-950 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
           >
-            {r ? 'Reviewed' : 'To review'}
-            {!r && data && !reviewed ? ` (${data.total})` : ''}
+            {t === 'open' ? 'To review' : t === 'reviewed' ? 'Reviewed' : 'Revenue'}
+            {t === 'open' && data && tab === 'open' ? ` (${data.total})` : ''}
           </button>
         ))}
       </div>
 
-      {isLoading ? (
+      {tab === 'revenue' ? (
+        <Revenue />
+      ) : isLoading ? (
         <p className={`${panel} p-10 text-center text-slate-500`}>Loading reports…</p>
       ) : isError ? (
         <p className={`${panel} p-10 text-center text-red-700`}>Couldn&apos;t load reports. Refresh to try again.</p>
@@ -139,5 +142,73 @@ function ReportCard({ r }: { r: SayItReport }) {
         </div>
       )}
     </article>
+  );
+}
+
+const money = (n: number, currency = 'NGN') =>
+  new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n);
+
+/** Say It Plus passes and chat unlocks. */
+function Revenue() {
+  const [page, setPage] = useState(1);
+  const { data, isLoading, isError } = useSayItPayments(page);
+
+  if (isLoading) return <p className={`${panel} p-10 text-center text-slate-500`}>Loading revenue…</p>;
+  if (isError || !data) return <p className={`${panel} p-10 text-center text-red-700`}>Couldn&apos;t load revenue. Refresh to try again.</p>;
+  const { totals } = data;
+
+  return (
+    <div className='space-y-4'>
+      <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
+        <Stat label='Total revenue' value={money(totals.revenue, totals.currency)} />
+        <Stat label='Active Plus members' value={String(totals.activePlus)} />
+        {totals.byProduct.map((b) => (
+          <Stat key={b.product} label={b.label} value={money(b.amount, totals.currency)} note={`${b.count} sold`} />
+        ))}
+      </div>
+      {!data.payments.length ? (
+        <p className={`${panel} p-10 text-center text-slate-500`}>No payments yet.</p>
+      ) : (
+        <div className={`${panel} overflow-x-auto`}>
+          <table className='w-full min-w-[560px] text-left text-sm'>
+            <thead className='text-xs tracking-wide text-slate-500 uppercase'>
+              <tr>
+                <th className='px-5 py-3 font-semibold'>Paid</th>
+                <th className='px-5 py-3 font-semibold'>What</th>
+                <th className='px-5 py-3 font-semibold'>Buyer</th>
+                <th className='px-5 py-3 text-right font-semibold'>Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.payments.map((p) => (
+                <tr key={p.id} className='border-t border-slate-100'>
+                  <td className='px-5 py-3 whitespace-nowrap text-slate-600'>{dateTime(p.paidAt)}</td>
+                  <td className='px-5 py-3'>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${p.product === 'unlock' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-700'}`}
+                    >
+                      {p.label}
+                    </span>
+                  </td>
+                  <td className='px-5 py-3 text-slate-700'>{p.buyer}</td>
+                  <td className='px-5 py-3 text-right font-semibold text-headingColor'>{money(p.amount, p.currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pager page={data.page} pages={data.pages} onPage={setPage} />
+    </div>
+  );
+}
+
+function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className={`${panel} p-5`}>
+      <p className='text-sm text-slate-500'>{label}</p>
+      <p className='mt-1 text-2xl font-semibold tracking-tight text-headingColor'>{value}</p>
+      {note && <p className='mt-1 text-xs text-slate-500'>{note}</p>}
+    </div>
   );
 }

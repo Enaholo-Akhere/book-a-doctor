@@ -29,3 +29,31 @@ export const getSayItReports = (p: { page?: number; reviewed?: boolean }) =>
 
 export const actOnSayItReport = ({ id, action }: { id: string; action: ReportAction }) =>
   api.post(`/admin/sayit/reports/${id}`, { action }).then(() => undefined);
+
+/** Say It Plus passes and chat unlocks paid through Flutterwave. */
+export interface SayItPayment {
+  id: string;
+  product: 'plus7' | 'plus30' | 'unlock';
+  label: string;
+  amount: number;
+  currency: string;
+  /** "@handle" for Plus; unlocks are bought by anonymous senders. */
+  buyer: string;
+  paidAt: string;
+}
+
+export interface PaymentPage {
+  payments: SayItPayment[];
+  totals: {
+    revenue: number;
+    currency: string;
+    byProduct: { product: string; label: string; count: number; amount: number }[];
+    activePlus: number;
+  };
+  total: number;
+  page: number;
+  pages: number;
+}
+
+export const getSayItPayments = (page: number) =>
+  api.get<{ data: PaymentPage }>('/admin/sayit/payments', { params: { page } }).then((r) => r.data.data);
