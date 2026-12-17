@@ -72,11 +72,31 @@ const useSignOut = () => {
   return { signOut, isPending };
 };
 
-const Tip = ({ children }: { children: ReactNode }) => (
-  <span className='pointer-events-none absolute left-[calc(100%+14px)] top-1/2 z-20 -translate-y-1/2 whitespace-nowrap rounded-lg bg-primary-950 px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition group-hover:opacity-100 group-focus-visible:opacity-100'>
-    {children}
-  </span>
-);
+type TipState = { label: string; top: number; left: number } | null;
+
+/**
+ * The sidebar scrolls, and a scrolling box clips anything that pokes out of
+ * it, so labels are drawn in a fixed layer placed next to the hovered item.
+ */
+const useTip = () => {
+  const [tip, setTip] = useState<TipState>(null);
+  const hide = () => setTip(null);
+  const show = (label: string) => (e: { currentTarget: HTMLElement }) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setTip({ label, top: r.top + r.height / 2, left: r.right + 14 });
+  };
+  const tipFor = (label: string) => ({ onMouseEnter: show(label), onFocus: show(label), onMouseLeave: hide, onBlur: hide });
+  const tipLayer = tip && (
+    <span
+      role='tooltip'
+      className='pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-lg bg-primary-950 px-2.5 py-1 text-xs font-medium text-white shadow-lg'
+      style={{ top: tip.top, left: tip.left }}
+    >
+      {tip.label}
+    </span>
+  );
+  return { tipFor, tipLayer, hide };
+};
 
 const Sidebar = () => {
   const pathname = usePathname();
@@ -85,6 +105,7 @@ const Sidebar = () => {
   const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const [activeY, setActiveY] = useState<number | null>(null);
   const activeIndex = LINKS.findIndex((l) => isCurrent(pathname, l.href));
+  const { tipFor, tipLayer, hide } = useTip();
 
   // The active item's centre, measured from the top of the bar. It depends
   // only on the menu's content, so it stays right whatever the window size.
@@ -96,74 +117,81 @@ const Sidebar = () => {
   const top = activeY === null ? null : Math.max(activeY - NOTCH_H, 0);
 
   return (
-    <aside className='sticky top-0 hidden h-screen shrink-0 flex-col items-start py-5 pl-5 pr-3 lg:flex'>
-      {/* Logo in its own dark circle, above the bar */}
-      <Link href='/' aria-label='CareConnect home' className='flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full bg-primary-950 shadow-[0_8px_20px_rgba(3,44,41,0.25)]'>
-        <span className='flex h-11 w-11 items-center justify-center rounded-full bg-white'>
-          <Image src='/careconnect-favicon.png' alt='' width={26} height={26} />
-        </span>
-      </Link>
-
-      <div className='relative mt-4 flex-1' style={{ width: BAR_W + CIRCLE_SHIFT }}>
-        {/* The bar: rounded top, the pocket at the active item, rounded bottom */}
-        <div className='absolute inset-y-0 left-0 flex flex-col drop-shadow-[0_10px_24px_rgba(3,44,41,0.22)]' style={{ width: BAR_W }} aria-hidden>
-          {top === null ? (
-            <div className='flex-1 rounded-full bg-primary-950' />
-          ) : (
-            <>
-              <div className='shrink-0 rounded-t-full bg-primary-950 transition-[height] duration-300 ease-out' style={{ height: top, minHeight: BAR_W / 2 }} />
-              <svg width={BAR_W} height={NOTCH_H * 2} className='-my-px block shrink-0'>
-                <path d={NOTCH_PATH} className='fill-primary-950' />
-              </svg>
-              <div className='flex-1 rounded-b-full bg-primary-950' style={{ minHeight: BAR_W / 2 }} />
-            </>
-          )}
-        </div>
-
-        <div className='relative flex h-full flex-col items-center pb-5 pt-5' style={{ width: BAR_W }}>
-          <span className='group relative mb-6' title={user?.name}>
-            <Avatar src={user?.photo?.imageUrl} name={user?.name ?? 'Admin'} size={42} className='ring-2 ring-white/25' />
-            <Tip>{user?.name ?? 'Admin'}</Tip>
+    // Stays put while the page scrolls, and scrolls on its own when the
+    // window is too short for the whole menu.
+    <aside
+      onScroll={hide}
+      className='sticky top-0 hidden h-screen shrink-0 overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:none] lg:block [&::-webkit-scrollbar]:hidden'
+    >
+      <div className='flex min-h-full flex-col items-start py-5 pl-5 pr-3'>
+        {/* Logo in its own dark circle, above the bar */}
+        <Link href='/' aria-label='CareConnect home' className='flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full bg-primary-950 shadow-[0_8px_20px_rgba(3,44,41,0.25)]'>
+          <span className='flex h-11 w-11 items-center justify-center rounded-full bg-white'>
+            <Image src='/careconnect-favicon.png' alt='' width={26} height={26} />
           </span>
+        </Link>
 
-          <nav aria-label='Admin' className='flex flex-1 flex-col items-center gap-4'>
-            {LINKS.map(({ href, label, icon: Icon }, i) => {
-              const current = i === activeIndex;
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  ref={(el) => {
-                    itemRefs.current[i] = el;
-                  }}
-                  aria-current={current ? 'page' : undefined}
-                  className={`group relative flex items-center justify-center rounded-full transition-all duration-300 ${
-                    current
-                      ? 'bg-primary-100 text-primary-800 shadow-[0_6px_16px_rgba(12,128,117,0.25)]'
-                      : 'text-white/65 hover:bg-white/10 hover:text-white'
-                  }`}
-                  style={{ width: current ? CIRCLE : 46, height: current ? CIRCLE : 46, transform: current ? `translateX(${CIRCLE_SHIFT}px)` : undefined }}
-                >
-                  <Icon size={current ? 22 : 20} />
-                  <span className='sr-only'>{label}</span>
-                  <Tip>{label}</Tip>
-                </Link>
-              );
-            })}
-          </nav>
+        <div className='relative mt-4 flex flex-1 flex-col' style={{ width: BAR_W + CIRCLE_SHIFT }}>
+          {/* The bar: rounded top, the pocket at the active item, rounded bottom */}
+          <div className='absolute inset-y-0 left-0 flex flex-col drop-shadow-[0_10px_24px_rgba(3,44,41,0.22)]' style={{ width: BAR_W }} aria-hidden>
+            {top === null ? (
+              <div className='flex-1 rounded-full bg-primary-950' />
+            ) : (
+              <>
+                <div className='shrink-0 rounded-t-full bg-primary-950 transition-[height] duration-300 ease-out' style={{ height: top, minHeight: BAR_W / 2 }} />
+                <svg width={BAR_W} height={NOTCH_H * 2} className='-my-px block shrink-0'>
+                  <path d={NOTCH_PATH} className='fill-primary-950' />
+                </svg>
+                <div className='flex-1 rounded-b-full bg-primary-950' style={{ minHeight: BAR_W / 2 }} />
+              </>
+            )}
+          </div>
 
-          <button
-            type='button'
-            onClick={signOut}
-            disabled={isPending}
-            className='group relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white disabled:opacity-50'
-          >
-            <LogOut size={20} />
-            <span className='sr-only'>{isPending ? 'Signing out…' : 'Sign out'}</span>
-            <Tip>Sign out</Tip>
-          </button>
+          <div className='relative flex flex-1 flex-col items-center pb-5 pt-5' style={{ width: BAR_W }}>
+            <span className='relative mb-6' {...tipFor(user?.name ?? 'Admin')}>
+              <Avatar src={user?.photo?.imageUrl} name={user?.name ?? 'Admin'} size={42} className='ring-2 ring-white/25' />
+            </span>
+
+            <nav aria-label='Admin' className='flex flex-1 flex-col items-center gap-4'>
+              {LINKS.map(({ href, label, icon: Icon }, i) => {
+                const current = i === activeIndex;
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    ref={(el) => {
+                      itemRefs.current[i] = el;
+                    }}
+                    aria-current={current ? 'page' : undefined}
+                    {...tipFor(label)}
+                    className={`relative flex items-center justify-center rounded-full transition-all duration-300 ${
+                      current
+                        ? 'bg-primary-100 text-primary-800 shadow-[0_6px_16px_rgba(12,128,117,0.25)]'
+                        : 'text-white/65 hover:bg-white/10 hover:text-white'
+                    }`}
+                    style={{ width: current ? CIRCLE : 46, height: current ? CIRCLE : 46, transform: current ? `translateX(${CIRCLE_SHIFT}px)` : undefined }}
+                  >
+                    <Icon size={current ? 22 : 20} />
+                    <span className='sr-only'>{label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <button
+              type='button'
+              onClick={signOut}
+              disabled={isPending}
+              {...tipFor('Sign out')}
+              className='relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-white/65 transition hover:bg-white/10 hover:text-white disabled:opacity-50'
+            >
+              <LogOut size={20} />
+              <span className='sr-only'>{isPending ? 'Signing out…' : 'Sign out'}</span>
+            </button>
+          </div>
         </div>
       </div>
+      {tipLayer}
     </aside>
   );
 };
