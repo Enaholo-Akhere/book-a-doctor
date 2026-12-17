@@ -1,9 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { useActOnSayItReport, useSayItPayments, useSayItReports } from '@/Hook/useSayItReports';
-import type { ReportAction, SayItReport } from '@/services/sayit.service';
-import { Pager, dateTime, panel, pill } from './marketing/shared';
+import { useActOnSayItReport, useSayItAnalytics, useSayItPayments, useSayItReports } from '@/Hook/useSayItReports';
+import type { ProductSums, ReportAction, SayItAnalytics, SayItReport } from '@/services/sayit.service';
+import { Sparkles } from 'lucide-react';
+import { AnimatedGridPattern } from '@/components/ui/magic/AnimatedGridPattern';
+import { AnimatedShinyText } from '@/components/ui/magic/AnimatedShinyText';
+import { BlurFade } from '@/components/ui/magic/BlurFade';
+import { BorderBeam } from '@/components/ui/magic/BorderBeam';
+import { CircularProgress } from '@/components/ui/magic/CircularProgress';
+import { MagicCard } from '@/components/ui/magic/MagicCard';
+import { NumberTicker } from '@/components/ui/magic/NumberTicker';
+import { HBars, MonthlyRevenueChart, PRODUCT_COLOR, PRODUCT_NAME, ProductLegend, monthName } from './SayItCharts';
+import { Pager, darkPill, dateTime, panel, pill } from './marketing/shared';
 
 const ACTION_LABEL: Record<ReportAction, string> = { dismiss: 'Dismissed', remove: 'Messages removed', ban: 'Sender banned' };
 
@@ -19,10 +28,11 @@ export default function SayItReports() {
   return (
     <div className='mx-auto max-w-[1100px] px-4 py-6 sm:px-6 lg:py-8'>
       <header className='mb-6'>
-        <h1 className='text-[28px] font-semibold tracking-tight text-headingColor'>Say It reports</h1>
+        <h1 className='text-[28px] font-semibold tracking-tight text-headingColor'>{tab === 'revenue' ? 'Say It revenue' : 'Say It reports'}</h1>
         <p className='mt-1 text-sm text-slate-500'>
-          Conversations that recipients reported. The sender was blocked from messaging that person when it was reported. Sender IP addresses and
-          locations are visible only here and are cleared 90 days after the message.
+          {tab === 'revenue'
+            ? 'Money from Say It Plus passes and chat unlocks. Amounts are gross (before Flutterwave’s fees), in naira; months follow Nigerian time.'
+            : 'Conversations that recipients reported. The sender was blocked from messaging that person when it was reported. Sender IP addresses and locations are visible only here and are cleared 90 days after the message.'}
         </p>
       </header>
 
@@ -147,35 +157,287 @@ function ReportCard({ r }: { r: SayItReport }) {
 
 const money = (n: number, currency = 'NGN') =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: 0 }).format(n);
+const percent = (n: number | null) => (n === null ? '—' : `${n}%`);
 
-/** Say It Plus passes and chat unlocks. */
+type Period = 'thisMonth' | 'sixMonths' | 'lifetime';
+const PERIOD_LABEL: Record<Period, string> = { thisMonth: 'This month', sixMonths: 'Last 6 months', lifetime: 'Lifetime' };
+
+/** Say It's money: headline numbers, monthly chart, the two passes compared, signals to act on, and every payment. */
 function Revenue() {
-  const [page, setPage] = useState(1);
-  const { data, isLoading, isError } = useSayItPayments(page);
+  const { data: a, isLoading, isError } = useSayItAnalytics();
 
   if (isLoading) return <p className={`${panel} p-10 text-center text-slate-500`}>Loading revenue…</p>;
-  if (isError || !data) return <p className={`${panel} p-10 text-center text-red-700`}>Couldn&apos;t load revenue. Refresh to try again.</p>;
-  const { totals } = data;
+  if (isError || !a) return <p className={`${panel} p-10 text-center text-red-700`}>Couldn&apos;t load revenue. Refresh to try again.</p>;
 
   return (
     <div className='space-y-4'>
-      <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-        <Stat label='Total revenue' value={money(totals.revenue, totals.currency)} />
-        <Stat label='Active Plus members' value={String(totals.activePlus)} />
-        {totals.byProduct.map((b) => (
-          <Stat key={b.product} label={b.label} value={money(b.amount, totals.currency)} note={`${b.count} sold`} />
-        ))}
+      <RevenueHero a={a} />
+      <BlurFade inView delay={0.05}>
+        <MonthlyPanel a={a} />
+      </BlurFade>
+      <BlurFade inView delay={0.05}>
+        <PassesPanel a={a} />
+      </BlurFade>
+      <Insights a={a} />
+      <BlurFade inView delay={0.05}>
+        <TopAreas a={a} />
+      </BlurFade>
+      <BlurFade inView delay={0.05}>
+        <PaymentsTable />
+      </BlurFade>
+    </div>
+  );
+}
+
+/** The headline: lifetime gross, this month, six months, and how the passes split. Styled like the doctors' Earnings hero. */
+function RevenueHero({ a }: { a: SayItAnalytics }) {
+  const change = a.gross.changeVsLastMonth;
+  const thisMonthNote =
+    change === null
+      ? a.gross.thisMonth > 0
+        ? 'No sales the same days last month'
+        : 'No sales yet this month'
+      : `${change >= 0 ? '▲' : '▼'} ${Math.abs(change)}% vs same days last month`;
+  const life = a.periods.lifetime;
+  const passes = life.plus7.count + life.plus30.count;
+  const share = a.insights.thirtyDayShare;
+
+  return (
+    <BlurFade>
+      <section className='relative overflow-hidden rounded-[28px] bg-gradient-to-br from-primary-950 via-primary-800 to-primary-600 p-6 text-white shadow-[0_20px_40px_-20px_rgba(3,44,41,0.6)] sm:p-8'>
+        <AnimatedGridPattern maxOpacity={0.1} width={32} height={32} className='text-white stroke-white/[0.06] [mask-image:radial-gradient(520px_circle_at_85%_20%,white,transparent)]' />
+        <BorderBeam size={160} duration={10} colorFrom='#a7f3d0' colorTo='#ffffff' />
+        <div className='relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center'>
+          <div>
+            <span className='inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium backdrop-blur'>
+              <Sparkles size={13} className='text-primary-200' aria-hidden />
+              <AnimatedShinyText tone='light'>Say It · {a.insights.activePlus} Plus members active now</AnimatedShinyText>
+            </span>
+            <p className='mt-5 text-[13px] font-medium tracking-[0.14em] text-white/60 uppercase'>Lifetime gross</p>
+            <p className='mt-1 text-[46px] leading-none font-semibold tracking-tight sm:text-[60px]'>
+              <NumberTicker value={a.gross.lifetime} prefix='₦' />
+            </p>
+            <p className='mt-3 max-w-md text-sm leading-6 text-white/75'>
+              Everything Say It has earned from Plus passes and chat unlocks, before Flutterwave&apos;s fees.
+            </p>
+            <dl className='mt-6 grid max-w-xl grid-cols-2 rounded-2xl border border-white/10 bg-white/[0.06] backdrop-blur sm:grid-cols-4 [&>div]:border-white/10 [&>div:nth-child(odd)]:border-r [&>div:nth-child(-n+2)]:border-b sm:[&>div]:border-r sm:[&>div]:border-b-0 sm:[&>div:last-child]:border-r-0'>
+              {[
+                { k: 'This month', v: money(a.gross.thisMonth), note: thisMonthNote, tone: change === null ? '' : change >= 0 ? 'text-emerald-200' : 'text-red-200' },
+                { k: 'Last 6 months', v: money(a.gross.sixMonths), note: `${monthName(a.monthly[0].month)} – ${monthName(a.monthly[a.monthly.length - 1].month)}` },
+                { k: 'Passes sold', v: String(passes), note: 'Lifetime' },
+                { k: 'Chats unlocked', v: String(life.unlock.count), note: money(life.unlock.amount) },
+              ].map((x) => (
+                <div key={x.k} className='px-3 py-3 sm:px-4'>
+                  <dt className='truncate text-[11px] tracking-wide text-white/55 uppercase'>{x.k}</dt>
+                  <dd className='mt-0.5 text-sm font-semibold whitespace-nowrap tabular-nums sm:text-base'>{x.v}</dd>
+                  <dd className={`mt-0.5 text-[11px] leading-4 ${x.tone || 'text-white/55'}`}>{x.note}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <div className='flex items-center gap-5 lg:flex-col lg:gap-3'>
+            <CircularProgress
+              value={share ?? 0}
+              max={100}
+              primary='#a7f3d0'
+              secondary='rgba(255,255,255,0.12)'
+              strokeWidth={8}
+              className='size-32 sm:size-40'
+              label={share === null ? 'No passes sold yet' : `${share}% of passes sold are the 30-day pass`}
+            >
+              <span className='text-3xl font-semibold tabular-nums sm:text-4xl'>{share === null ? '—' : `${Math.round(share)}%`}</span>
+              <span className='text-[11px] tracking-wide text-white/60 uppercase'>30-day pass</span>
+            </CircularProgress>
+            <p className='max-w-[11rem] text-xs leading-5 text-white/70 lg:text-center'>Share of Plus buyers who pick the ₦1,500 pass over the ₦500 one.</p>
+          </div>
+        </div>
+      </section>
+    </BlurFade>
+  );
+}
+
+function MonthlyPanel({ a }: { a: SayItAnalytics }) {
+  const [table, setTable] = useState(false);
+  return (
+    <section className={`${panel} p-5`} aria-labelledby='monthly-title'>
+      <div className='mb-4 flex flex-wrap items-start justify-between gap-3'>
+        <div>
+          <h2 id='monthly-title' className='font-semibold text-headingColor'>
+            Monthly gross, last 6 months
+          </h2>
+          <p className='text-xs text-slate-500'>What each month brought in, and from which product.</p>
+        </div>
+        <button type='button' onClick={() => setTable((t) => !t)} className={pill} aria-pressed={table}>
+          {table ? 'Show chart' : 'Show table'}
+        </button>
       </div>
+      {!table && (
+        <div className='mb-3'>
+          <ProductLegend />
+        </div>
+      )}
+      <MonthlyRevenueChart data={a.monthly} showTable={table} />
+    </section>
+  );
+}
+
+const passTotals = (sums: ProductSums) => ({
+  plus7: sums.plus7,
+  plus30: sums.plus30,
+  passes: sums.plus7.count + sums.plus30.count,
+});
+
+/** ₦500 vs ₦1,500: which pass people buy, by count and by money, for a chosen period. */
+function PassesPanel({ a }: { a: SayItAnalytics }) {
+  const [period, setPeriod] = useState<Period>('sixMonths');
+  const t = passTotals(a.periods[period]);
+  const share = t.passes ? Math.round((t.plus30.count / t.passes) * 1000) / 10 : null;
+  const rows = (pick: 'count' | 'amount') =>
+    (['plus7', 'plus30'] as const).map((p) => ({ key: p, name: PRODUCT_NAME[p], value: t[p][pick], color: PRODUCT_COLOR[p] }));
+
+  return (
+    <section className={`${panel} p-5`} aria-labelledby='passes-title'>
+      <div className='mb-4 flex flex-wrap items-start justify-between gap-3'>
+        <div>
+          <h2 id='passes-title' className='font-semibold text-headingColor'>
+            ₦500 vs ₦1,500 passes
+          </h2>
+          <p className='text-xs text-slate-500'>Which Plus pass people choose.</p>
+        </div>
+        <div className='flex flex-wrap gap-1.5' role='group' aria-label='Period'>
+          {(Object.keys(PERIOD_LABEL) as Period[]).map((p) => (
+            <button key={p} type='button' onClick={() => setPeriod(p)} className={period === p ? darkPill : pill} aria-pressed={period === p}>
+              {PERIOD_LABEL[p]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {t.passes === 0 ? (
+        <p className='py-8 text-center text-sm text-slate-500'>No passes sold in this period yet.</p>
+      ) : (
+        <>
+          <div className='grid gap-6 md:grid-cols-2'>
+            <div>
+              <h3 className='mb-3 text-xs font-semibold tracking-wide text-slate-500 uppercase'>Passes sold</h3>
+              <HBars label='Passes sold' rows={rows('count')} format={(n) => `${n} sold`} />
+            </div>
+            <div>
+              <h3 className='mb-3 text-xs font-semibold tracking-wide text-slate-500 uppercase'>Gross earned</h3>
+              <HBars label='Gross earned' rows={rows('amount')} format={money} />
+            </div>
+          </div>
+          <p className='mt-5 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600'>
+            <span className='font-semibold text-headingColor'>{percent(share)}</span> of passes sold {period === 'lifetime' ? 'ever' : period === 'thisMonth' ? 'this month' : 'in the last 6 months'} were
+            the 30-day pass. One 30-day pass earns as much as three 7-day passes.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Numbers to plan with. */
+function Insights({ a }: { a: SayItAnalytics }) {
+  const i = a.insights;
+  const items: { label: string; value: number | null; unit: 'pct' | 'naira' | 'count'; note: string }[] = [
+    {
+      label: 'Plus checkout completion',
+      value: i.checkoutCompletion.plus,
+      unit: 'pct',
+      note: 'Checkouts started that were paid. Low means people drop off at the price or the payment step.',
+    },
+    { label: 'Unlock checkout completion', value: i.checkoutCompletion.unlock, unit: 'pct', note: 'Same, for senders unlocking a chat.' },
+    {
+      label: 'Plus buyers who came back',
+      value: i.repeatRate,
+      unit: 'pct',
+      note: `${i.repeatPlusBuyers} of ${i.plusBuyers} bought another pass. Passes don't renew, so this is loyalty.`,
+    },
+    { label: 'Plus conversion', value: i.plusConversion, unit: 'pct', note: `Active Plus members out of ${i.receivers} people who have received a message.` },
+    { label: 'Average per Plus buyer', value: i.averagePerPlusBuyer, unit: 'naira', note: 'Lifetime spend of each person who bought Plus.' },
+    {
+      label: 'Chats that hit the free limit',
+      value: i.chatsAtFreeLimit,
+      unit: 'count',
+      note: `${i.chatsUnlocked} unlocked (${percent(i.unlockRate)}). Each one is a moment someone wanted to keep talking.`,
+    },
+  ];
+  return (
+    <section aria-labelledby='insights-title'>
+      <h2 id='insights-title' className='mb-2 px-1 font-semibold text-headingColor'>
+        Signals to plan with
+      </h2>
+      <ul className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+        {items.map((it, k) => (
+          <BlurFade key={it.label} as='li' inView delay={0.06 * k}>
+            <MagicCard className='h-full rounded-[22px]'>
+              <div className='p-5'>
+                <p className='text-sm text-slate-500'>{it.label}</p>
+                <p className='mt-1 text-2xl font-semibold tracking-tight text-headingColor tabular-nums'>
+                  {it.value === null ? (
+                    '—'
+                  ) : (
+                    <>
+                      <NumberTicker value={it.value} decimalPlaces={it.unit === 'pct' && it.value % 1 !== 0 ? 1 : 0} prefix={it.unit === 'naira' ? '₦' : ''} delay={0.06 * k} />
+                      {it.unit === 'pct' && '%'}
+                    </>
+                  )}
+                </p>
+                <p className='mt-1 text-xs leading-5 text-slate-500'>{it.note}</p>
+              </div>
+            </MagicCard>
+          </BlurFade>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function TopAreas({ a }: { a: SayItAnalytics }) {
+  return (
+    <section className={`${panel} p-5`} aria-labelledby='areas-title'>
+      <h2 id='areas-title' className='font-semibold text-headingColor'>
+        Where payments come from
+      </h2>
+      <p className='mb-4 text-xs text-slate-500'>Approximate state or country at checkout, by gross. Estimated from the internet connection, so treat it as a guide.</p>
+      {a.topAreas.length === 0 ? (
+        <p className='py-6 text-center text-sm text-slate-500'>No locations yet. They&apos;re recorded for payments from now on.</p>
+      ) : (
+        <HBars
+          label='Gross by location'
+          rows={a.topAreas.map((r) => ({ key: r.area, name: r.area, value: r.amount, color: '#0c8075', note: `· ${r.count} paid` }))}
+          format={money}
+        />
+      )}
+    </section>
+  );
+}
+
+/** Every payment, newest first. */
+function PaymentsTable() {
+  const [page, setPage] = useState(1);
+  const { data, isLoading, isError } = useSayItPayments(page);
+  if (isLoading) return <p className={`${panel} p-10 text-center text-slate-500`}>Loading payments…</p>;
+  if (isError || !data) return <p className={`${panel} p-10 text-center text-red-700`}>Couldn&apos;t load payments. Refresh to try again.</p>;
+
+  return (
+    <section aria-labelledby='payments-title'>
+      <h2 id='payments-title' className='mb-2 px-1 font-semibold text-headingColor'>
+        Payments
+      </h2>
       {!data.payments.length ? (
         <p className={`${panel} p-10 text-center text-slate-500`}>No payments yet.</p>
       ) : (
         <div className={`${panel} overflow-x-auto`}>
-          <table className='w-full min-w-[560px] text-left text-sm'>
+          <table className='w-full min-w-[720px] text-left text-sm'>
             <thead className='text-xs tracking-wide text-slate-500 uppercase'>
               <tr>
                 <th className='px-5 py-3 font-semibold'>Paid</th>
                 <th className='px-5 py-3 font-semibold'>What</th>
                 <th className='px-5 py-3 font-semibold'>Buyer</th>
+                <th className='px-5 py-3 font-semibold'>Approx. location</th>
                 <th className='px-5 py-3 text-right font-semibold'>Amount</th>
               </tr>
             </thead>
@@ -184,13 +446,13 @@ function Revenue() {
                 <tr key={p.id} className='border-t border-slate-100'>
                   <td className='px-5 py-3 whitespace-nowrap text-slate-600'>{dateTime(p.paidAt)}</td>
                   <td className='px-5 py-3'>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${p.product === 'unlock' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-700'}`}
-                    >
+                    <span className='inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700'>
+                      <span className='h-2 w-2 rounded-sm' style={{ background: PRODUCT_COLOR[p.product] }} aria-hidden />
                       {p.label}
                     </span>
                   </td>
                   <td className='px-5 py-3 text-slate-700'>{p.buyer}</td>
+                  <td className='px-5 py-3 text-slate-600'>{p.area ? `≈ ${p.area}` : <span className='text-slate-400'>—</span>}</td>
                   <td className='px-5 py-3 text-right font-semibold text-headingColor'>{money(p.amount, p.currency)}</td>
                 </tr>
               ))}
@@ -198,17 +460,9 @@ function Revenue() {
           </table>
         </div>
       )}
-      <Pager page={data.page} pages={data.pages} onPage={setPage} />
-    </div>
-  );
-}
-
-function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className={`${panel} p-5`}>
-      <p className='text-sm text-slate-500'>{label}</p>
-      <p className='mt-1 text-2xl font-semibold tracking-tight text-headingColor'>{value}</p>
-      {note && <p className='mt-1 text-xs text-slate-500'>{note}</p>}
-    </div>
+      <div className='mt-3'>
+        <Pager page={data.page} pages={data.pages} onPage={setPage} />
+      </div>
+    </section>
   );
 }

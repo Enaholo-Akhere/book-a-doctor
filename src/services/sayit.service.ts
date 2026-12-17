@@ -39,6 +39,8 @@ export interface SayItPayment {
   currency: string;
   /** "@handle" for Plus; unlocks are bought by anonymous senders. */
   buyer: string;
+  /** Approximate state and country, e.g. "Lagos, Nigeria"; null for payments from before this was recorded. */
+  area: string | null;
   paidAt: string;
 }
 
@@ -57,3 +59,34 @@ export interface PaymentPage {
 
 export const getSayItPayments = (page: number) =>
   api.get<{ data: PaymentPage }>('/admin/sayit/payments', { params: { page } }).then((r) => r.data.data);
+
+export type SayItProductId = 'plus7' | 'plus30' | 'unlock';
+export type ProductSums = Record<SayItProductId, { count: number; amount: number }>;
+
+/** Say It money, gross (before Flutterwave's fees), in naira; months in Nigerian time. */
+export interface SayItAnalytics {
+  currency: string;
+  products: { id: SayItProductId; label: string; price: number }[];
+  gross: { lifetime: number; thisMonth: number; lastMonthSoFar: number; changeVsLastMonth: number | null; sixMonths: number };
+  periods: { thisMonth: ProductSums; sixMonths: ProductSums; lifetime: ProductSums };
+  /** Oldest first; "YYYY-MM". */
+  monthly: { month: string; gross: number; byProduct: ProductSums }[];
+  topAreas: { area: string; count: number; amount: number }[];
+  insights: {
+    activePlus: number;
+    checkoutCompletion: { plus: number | null; unlock: number | null };
+    plusBuyers: number;
+    repeatPlusBuyers: number;
+    repeatRate: number | null;
+    plusConversion: number | null;
+    receivers: number;
+    averagePerPlusBuyer: number;
+    thirtyDayShare: number | null;
+    chatsAtFreeLimit: number;
+    chatsUnlocked: number;
+    unlockRate: number | null;
+  };
+  generatedAt: string;
+}
+
+export const getSayItAnalytics = () => api.get<{ data: SayItAnalytics }>('/admin/sayit/analytics').then((r) => r.data.data);
