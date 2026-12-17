@@ -1,4 +1,4 @@
-import { flutterwaveBookingHandler, getBookingBySessionStripe, getBookingByTransactionFlutterwave, stripeBookingHandler } from "@/services/booking.service";
+import { flutterwaveBookingHandler, getBookingBySessionStripe, getBookingPaymentsStatus, getBookingByTransactionFlutterwave, stripeBookingHandler } from "@/services/booking.service";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 export const useBookingsStripe = () => {
@@ -32,3 +32,9 @@ export const useBookingsFlutterwave = () => {
         mutationFn: flutterwaveBookingHandler,
     });
 };
+export const useBookingPaymentsStatus = () =>
+    useQuery({
+        queryKey: ['booking-payments-status'],
+        queryFn: getBookingPaymentsStatus,
+        staleTime: 1000 * 60,
+    });

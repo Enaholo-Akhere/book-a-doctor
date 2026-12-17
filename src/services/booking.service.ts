@@ -27,3 +27,9 @@ export const flutterwaveBookingHandler = async ({ doctorId, start, timezone, pol
     const { data } = await api.post(`/bookings/flutterwave/${doctorId}`, { start, timezone, policyVersion });
     return data.data;
 };
+
+/** Whether CareConnect is taking booking payments right now. */
+export const getBookingPaymentsStatus = async (): Promise<{ paused: boolean; message: string }> => {
+    const { data } = await api.get('/bookings/payments-status');
+    return data;
+};

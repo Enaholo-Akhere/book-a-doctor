@@ -1,11 +1,11 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BellRing, CalendarCheck2, ShieldCheck } from 'lucide-react';
+import { BellRing, CalendarCheck2, Clock3, ShieldCheck } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { doctorsInterface } from '@/types/doctors.ds';
 import Button from '../Button';
-import { useBookingsFlutterwave, useBookingsStripe } from '@/Hook/useBooking';
+import { useBookingPaymentsStatus, useBookingsFlutterwave, useBookingsStripe } from '@/Hook/useBooking';
 import { toast } from 'react-hot-toast';
 import { handleAxiosError } from '@/utils/axiosError';
 import { useAuthStore } from '@/store/authStore';
@@ -35,6 +35,9 @@ const SidePanel = ({ data }: { data: doctorsInterface }) => {
   const [slot, setSlotState] = useState<Slot | null>(null);
   const [agreed, setAgreed] = useState(false);
   const { data: policy } = useCancellationPolicy();
+  // Booking payments can be paused on the server while CareConnect isn't open yet.
+  const { data: payments } = useBookingPaymentsStatus();
+  const paused = payments?.paused === true;
 
   const isPending = sIsPending || fIsPending;
   const isDoctorViewer = user?.role === 'doctor' || user?.role === 'admin';
@@ -88,6 +91,7 @@ const SidePanel = ({ data }: { data: doctorsInterface }) => {
   };
 
   const book = () => {
+    if (paused) return toast.error(payments?.message ?? 'Online booking is paused for now.');
     if (!slot) return toast.error('Please choose a time first');
     if (!user) return redirectToLogin();
     if (!policy) return toast.error('Loading the cancellation policy, please try again');
@@ -148,16 +152,23 @@ const SidePanel = ({ data }: { data: doctorsInterface }) => {
             )}
           </AnimatePresence>
 
-          {slot && policy && !isDoctorViewer && (
+          {paused && (
+            <p role='status' className='mt-5 flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900'>
+              <Clock3 size={16} className='mt-0.5 shrink-0' aria-hidden />
+              {payments?.message}
+            </p>
+          )}
+
+          {slot && policy && !isDoctorViewer && !paused && (
             <CheckoutPolicy policy={policy} slotStart={slot.start} agreed={agreed} onAgree={setAgreed} />
           )}
 
           <Button
-            title={isPending ? 'Processing...' : slot ? `Book ${clock(slot.start)} appointment` : 'Choose a time to book'}
+            title={paused ? 'Booking opens soon' : isPending ? 'Processing...' : slot ? `Book ${clock(slot.start)} appointment` : 'Choose a time to book'}
             classNameProps='btn mt-5 w-full rounded-md px-2 py-4'
             onClick={book}
-            bgColor={isPending || !slot || isDoctorViewer || !agreed ? 'bg-slate-400' : 'bg-primaryColor'}
-            disabled={isPending || !slot || isDoctorViewer || !agreed}
+            bgColor={paused || isPending || !slot || isDoctorViewer || !agreed ? 'bg-slate-400' : 'bg-primaryColor'}
+            disabled={paused || isPending || !slot || isDoctorViewer || !agreed}
           />
           <p className='mt-2 text-center text-[11px] text-slate-400'>
             {isDoctorViewer
