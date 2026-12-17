@@ -106,4 +106,22 @@ export interface SayItAnalytics {
   generatedAt: string;
 }
 
+/** A step of the admin growth funnel: how many people got this far. */
+export interface FunnelStep {
+  key: string;
+  label: string;
+  n: number;
+}
+export interface SayItGrowth {
+  days: number;
+  /** Link shares from inboxes in the window (a person can share many times). */
+  shares: number;
+  /** Link visits, then the chats started in the window and how far each got. */
+  senders: FunnelStep[];
+  /** People who made a link in the window and how far each got. */
+  owners: FunnelStep[];
+}
+export const getSayItGrowth = (days: number) =>
+  api.get<{ data: SayItGrowth }>('/admin/sayit/growth', { params: { days } }).then((r) => r.data.data);
+
 export const getSayItAnalytics = () => api.get<{ data: SayItAnalytics }>('/admin/sayit/analytics').then((r) => r.data.data);

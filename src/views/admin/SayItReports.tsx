@@ -31,6 +31,7 @@ import {
   nairaExact,
 } from "./SayItCharts";
 import { Pager, darkPill, dateTime, panel, pill } from "./marketing/shared";
+import GrowthPanel from "./SayItGrowth";
 
 const ACTION_LABEL: Record<ReportAction, string> = {
   dismiss: "Dismissed",
@@ -282,6 +283,9 @@ function Revenue() {
       <RevenueHero a={a} />
       <BlurFade inView delay={0.05}>
         <NetPanel a={a} />
+      </BlurFade>
+      <BlurFade inView delay={0.05}>
+        <GrowthPanel />
       </BlurFade>
       <BlurFade inView delay={0.05}>
         <MonthlyPanel a={a} />

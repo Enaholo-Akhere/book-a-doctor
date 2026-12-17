@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { actOnSayItReport, getSayItAnalytics, getSayItPayments, getSayItReports } from '@/services/sayit.service';
+import { actOnSayItReport, getSayItAnalytics, getSayItGrowth, getSayItPayments, getSayItReports } from '@/services/sayit.service';
 
 export const useSayItReports = (p: { page: number; reviewed: boolean }) =>
   useQuery({ queryKey: ['sayit', 'reports', p], queryFn: () => getSayItReports(p), placeholderData: keepPreviousData, refetchInterval: 60_000 });
@@ -14,3 +14,6 @@ export const useSayItPayments = (page: number, enabled = true) =>
 
 export const useSayItAnalytics = (enabled = true) =>
   useQuery({ queryKey: ['sayit', 'analytics'], queryFn: getSayItAnalytics, enabled, refetchInterval: 5 * 60_000 });
+
+export const useSayItGrowth = (days: number) =>
+  useQuery({ queryKey: ['sayit', 'growth', days], queryFn: () => getSayItGrowth(days), placeholderData: keepPreviousData, refetchInterval: 5 * 60_000 });
