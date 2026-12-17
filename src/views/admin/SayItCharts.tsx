@@ -23,6 +23,11 @@ const GRID = '#ebe9e4';
 const AXIS = '#94a3b8';
 
 export const naira = (n: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(n);
+/** To the kobo, for fees. */
+export const nairaExact = (n: number) => {
+  const kobo = Math.round(n * 100) % 100 !== 0;
+  return new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: kobo ? 2 : 0, maximumFractionDigits: 2 }).format(n);
+};
 const short = (n: number) => (n >= 1_000_000 ? `₦${+(n / 1_000_000).toFixed(1)}m` : n >= 1000 ? `₦${+(n / 1000).toFixed(1)}k` : `₦${n}`);
 export const monthName = (ym: string, style: 'short' | 'long' = 'short') => {
   const [y, m] = ym.split('-').map(Number);
@@ -63,7 +68,7 @@ const useWidth = (deps: unknown) => {
   return { box, width };
 };
 
-type Month = { month: string; gross: number; byProduct: ProductSums };
+type Month = { month: string; gross: number; fees: number; net: number; byProduct: ProductSums };
 
 /** Gross per month, stacked by product. Hover or arrow keys read a month. */
 export const MonthlyRevenueChart = ({ data, showTable, height = 260 }: { data: Month[]; showTable: boolean; height?: number }) => {
@@ -73,7 +78,7 @@ export const MonthlyRevenueChart = ({ data, showTable, height = 260 }: { data: M
   if (showTable)
     return (
       <div className='overflow-x-auto rounded-2xl border border-slate-100'>
-        <table className='w-full min-w-[520px] text-left text-xs'>
+        <table className='w-full min-w-[640px] text-left text-xs'>
           <thead className='bg-slate-50 text-slate-500'>
             <tr>
               <th className='px-3 py-2 font-medium'>Month</th>
@@ -82,7 +87,9 @@ export const MonthlyRevenueChart = ({ data, showTable, height = 260 }: { data: M
                   {PRODUCT_NAME[p]}
                 </th>
               ))}
-              <th className='px-3 py-2 text-right font-medium'>Total</th>
+              <th className='px-3 py-2 text-right font-medium'>Gross</th>
+              <th className='px-3 py-2 text-right font-medium'>Fees</th>
+              <th className='px-3 py-2 text-right font-medium'>Net</th>
             </tr>
           </thead>
           <tbody className='divide-y divide-slate-100 text-headingColor'>
@@ -94,7 +101,9 @@ export const MonthlyRevenueChart = ({ data, showTable, height = 260 }: { data: M
                     {naira(d.byProduct[p].amount)} <span className='text-slate-400'>· {d.byProduct[p].count}</span>
                   </td>
                 ))}
-                <td className='px-3 py-1.5 text-right font-semibold tabular-nums'>{naira(d.gross)}</td>
+                <td className='px-3 py-1.5 text-right tabular-nums'>{naira(d.gross)}</td>
+                <td className='px-3 py-1.5 text-right tabular-nums text-slate-500'>{d.fees ? `−${nairaExact(d.fees)}` : naira(0)}</td>
+                <td className='px-3 py-1.5 text-right font-semibold tabular-nums'>{nairaExact(d.net)}</td>
               </tr>
             ))}
           </tbody>
@@ -197,8 +206,16 @@ export const MonthlyRevenueChart = ({ data, showTable, height = 260 }: { data: M
             </p>
           ))}
           <p className='mt-1 flex border-t border-slate-100 pt-1'>
-            <span className='text-slate-500'>Total</span>
+            <span className='text-slate-500'>Gross</span>
             <span className='ml-auto font-semibold tabular-nums text-headingColor'>{naira(point.gross)}</span>
+          </p>
+          <p className='flex'>
+            <span className='text-slate-500'>Flutterwave fees</span>
+            <span className='ml-auto pl-3 tabular-nums text-slate-500'>{point.fees ? `−${nairaExact(point.fees)}` : naira(0)}</span>
+          </p>
+          <p className='flex'>
+            <span className='text-slate-500'>Net</span>
+            <span className='ml-auto font-semibold tabular-nums text-headingColor'>{nairaExact(point.net)}</span>
           </p>
         </div>
       )}

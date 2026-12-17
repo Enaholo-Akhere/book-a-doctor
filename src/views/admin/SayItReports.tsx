@@ -11,7 +11,7 @@ import { BorderBeam } from '@/components/ui/magic/BorderBeam';
 import { CircularProgress } from '@/components/ui/magic/CircularProgress';
 import { MagicCard } from '@/components/ui/magic/MagicCard';
 import { NumberTicker } from '@/components/ui/magic/NumberTicker';
-import { HBars, MonthlyRevenueChart, PRODUCT_COLOR, PRODUCT_NAME, ProductLegend, monthName } from './SayItCharts';
+import { HBars, MonthlyRevenueChart, PRODUCT_COLOR, PRODUCT_NAME, ProductLegend, monthName, nairaExact } from './SayItCharts';
 import { Pager, darkPill, dateTime, panel, pill } from './marketing/shared';
 
 const ACTION_LABEL: Record<ReportAction, string> = { dismiss: 'Dismissed', remove: 'Messages removed', ban: 'Sender banned' };
@@ -31,7 +31,7 @@ export default function SayItReports() {
         <h1 className='text-[28px] font-semibold tracking-tight text-headingColor'>{tab === 'revenue' ? 'Say It revenue' : 'Say It reports'}</h1>
         <p className='mt-1 text-sm text-slate-500'>
           {tab === 'revenue'
-            ? 'Money from Say It Plus passes and chat unlocks. Amounts are gross (before Flutterwave’s fees), in naira; months follow Nigerian time.'
+            ? 'Money from Say It Plus passes and chat unlocks, gross and net of Flutterwave’s fees, in naira; months follow Nigerian time.'
             : 'Conversations that recipients reported. The sender was blocked from messaging that person when it was reported. Sender IP addresses and locations are visible only here and are cleared 90 days after the message.'}
         </p>
       </header>
@@ -173,6 +173,9 @@ function Revenue() {
     <div className='space-y-4'>
       <RevenueHero a={a} />
       <BlurFade inView delay={0.05}>
+        <NetPanel a={a} />
+      </BlurFade>
+      <BlurFade inView delay={0.05}>
         <MonthlyPanel a={a} />
       </BlurFade>
       <BlurFade inView delay={0.05}>
@@ -217,7 +220,10 @@ function RevenueHero({ a }: { a: SayItAnalytics }) {
             <p className='mt-1 text-[46px] leading-none font-semibold tracking-tight sm:text-[60px]'>
               <NumberTicker value={a.gross.lifetime} prefix='₦' />
             </p>
-            <p className='mt-3 max-w-md text-sm leading-6 text-white/75'>
+            <p className='mt-2 text-sm text-white/80'>
+              <span className='font-semibold text-emerald-200 tabular-nums'>{nairaExact(a.net.lifetime)}</span> net after Flutterwave&apos;s fees
+            </p>
+            <p className='mt-2 max-w-md text-sm leading-6 text-white/65'>
               Everything Say It has earned from Plus passes and chat unlocks, before Flutterwave&apos;s fees.
             </p>
             <dl className='mt-6 grid max-w-xl grid-cols-2 rounded-2xl border border-white/10 bg-white/[0.06] backdrop-blur sm:grid-cols-4 [&>div]:border-white/10 [&>div:nth-child(odd)]:border-r [&>div:nth-child(-n+2)]:border-b sm:[&>div]:border-r sm:[&>div]:border-b-0 sm:[&>div:last-child]:border-r-0'>
@@ -254,6 +260,56 @@ function RevenueHero({ a }: { a: SayItAnalytics }) {
         </div>
       </section>
     </BlurFade>
+  );
+}
+
+/** Gross, minus Flutterwave's fees, equals what Say It actually keeps. */
+function NetPanel({ a }: { a: SayItAnalytics }) {
+  const rows: { k: string; gross: number; fees: number; net: number }[] = [
+    { k: 'This month', gross: a.gross.thisMonth, fees: a.fees.thisMonth, net: a.net.thisMonth },
+    { k: 'Last 6 months', gross: a.gross.sixMonths, fees: a.fees.sixMonths, net: a.net.sixMonths },
+    { k: 'Lifetime', gross: a.gross.lifetime, fees: a.fees.lifetime, net: a.net.lifetime },
+  ];
+  return (
+    <section className={`${panel} p-5`} aria-labelledby='net-title'>
+      <div className='mb-4 flex flex-wrap items-start justify-between gap-3'>
+        <div>
+          <h2 id='net-title' className='font-semibold text-headingColor'>
+            Net revenue
+          </h2>
+          <p className='text-xs text-slate-500'>What Say It keeps after Flutterwave&apos;s payment fees.</p>
+        </div>
+        {a.fees.rate !== null && (
+          <span className='rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600'>Fees: {a.fees.rate}% of gross</span>
+        )}
+      </div>
+      <div className='grid gap-3 sm:grid-cols-3'>
+        {rows.map((r) => (
+          <div key={r.k} className='rounded-2xl border border-slate-100 bg-slate-50/60 p-4'>
+            <p className='text-[11px] font-medium tracking-wide text-slate-500 uppercase'>{r.k}</p>
+            <p className='mt-1 text-2xl font-semibold tracking-tight text-headingColor tabular-nums'>
+              <NumberTicker value={r.net} prefix='₦' decimalPlaces={r.net % 1 ? 2 : 0} />
+            </p>
+            <dl className='mt-3 space-y-1 text-xs'>
+              <div className='flex justify-between gap-2'>
+                <dt className='text-slate-500'>Gross</dt>
+                <dd className='tabular-nums text-slate-700'>{money(r.gross)}</dd>
+              </div>
+              <div className='flex justify-between gap-2'>
+                <dt className='text-slate-500'>Flutterwave fees</dt>
+                <dd className='tabular-nums text-slate-700'>{r.fees ? `−${nairaExact(r.fees)}` : money(0)}</dd>
+              </div>
+            </dl>
+          </div>
+        ))}
+      </div>
+      {a.fees.estimatedPayments > 0 && (
+        <p className='mt-3 text-xs leading-5 text-slate-500'>
+          {a.fees.estimatedPayments} payment{a.fees.estimatedPayments === 1 ? ' was' : 's were'} made before fees were recorded; their fee is estimated at{' '}
+          {a.fees.estimateRate}% (Flutterwave&apos;s 2% local rate plus VAT). Newer payments use the exact fee Flutterwave charged.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -439,6 +495,8 @@ function PaymentsTable() {
                 <th className='px-5 py-3 font-semibold'>Buyer</th>
                 <th className='px-5 py-3 font-semibold'>Approx. location</th>
                 <th className='px-5 py-3 text-right font-semibold'>Amount</th>
+                <th className='px-5 py-3 text-right font-semibold'>Fee</th>
+                <th className='px-5 py-3 text-right font-semibold'>Net</th>
               </tr>
             </thead>
             <tbody>
@@ -453,7 +511,12 @@ function PaymentsTable() {
                   </td>
                   <td className='px-5 py-3 text-slate-700'>{p.buyer}</td>
                   <td className='px-5 py-3 text-slate-600'>{p.area ? `≈ ${p.area}` : <span className='text-slate-400'>—</span>}</td>
-                  <td className='px-5 py-3 text-right font-semibold text-headingColor'>{money(p.amount, p.currency)}</td>
+                  <td className='px-5 py-3 text-right text-slate-700'>{money(p.amount, p.currency)}</td>
+                  <td className='px-5 py-3 text-right whitespace-nowrap text-slate-500' title={p.feeEstimated ? 'Estimated: paid before fees were recorded' : undefined}>
+                    {p.fee ? `−${nairaExact(p.fee)}` : money(0)}
+                    {p.feeEstimated && <span className='text-slate-400'> est.</span>}
+                  </td>
+                  <td className='px-5 py-3 text-right font-semibold whitespace-nowrap text-headingColor'>{nairaExact(p.net)}</td>
                 </tr>
               ))}
             </tbody>

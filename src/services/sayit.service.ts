@@ -41,6 +41,11 @@ export interface SayItPayment {
   buyer: string;
   /** Approximate state and country, e.g. "Lagos, Nigeria"; null for payments from before this was recorded. */
   area: string | null;
+  /** Flutterwave's fee on it; estimated for payments from before fees were recorded. */
+  fee: number;
+  feeEstimated: boolean;
+  /** Amount after the fee. */
+  net: number;
   paidAt: string;
 }
 
@@ -68,9 +73,21 @@ export interface SayItAnalytics {
   currency: string;
   products: { id: SayItProductId; label: string; price: number }[];
   gross: { lifetime: number; thisMonth: number; lastMonthSoFar: number; changeVsLastMonth: number | null; sixMonths: number };
+  /** After Flutterwave's fees. */
+  net: { lifetime: number; thisMonth: number; sixMonths: number };
+  fees: {
+    lifetime: number;
+    thisMonth: number;
+    sixMonths: number;
+    /** Share of gross that went to fees, lifetime; null with no sales. */
+    rate: number | null;
+    /** Payments from before fees were recorded, whose fee is estimated at `estimateRate`%. */
+    estimatedPayments: number;
+    estimateRate: number;
+  };
   periods: { thisMonth: ProductSums; sixMonths: ProductSums; lifetime: ProductSums };
   /** Oldest first; "YYYY-MM". */
-  monthly: { month: string; gross: number; byProduct: ProductSums }[];
+  monthly: { month: string; gross: number; fees: number; net: number; byProduct: ProductSums }[];
   topAreas: { area: string; count: number; amount: number }[];
   insights: {
     activePlus: number;
